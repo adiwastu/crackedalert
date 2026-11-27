@@ -276,13 +276,18 @@ class OrdersEndpointTest(unittest.TestCase):
 
 
 class AlertsEndpointTest(unittest.TestCase):
-    """POST /alerts and /alerts/cancel backing the chart alert UI."""
+    """POST /alerts and /alerts/cancel backing the chart alert UI.
+
+    These routes use a separate write token: the status token is stamped
+    into the public command-builder page and must not create alerts.
+    """
 
     def setUp(self) -> None:
         self.active = ActiveAlert()
         self.port = 19041 + (self._testMethodName.__len__() % 40)
-        self.server = AlertStatusServer(token="sekrit", active=self.active,
-                                        port=self.port)
+        self.server = AlertStatusServer(
+            token="sekrit", active=self.active, port=self.port,
+            api_token="write-sekrit")
         self.loop = asyncio.new_event_loop()
         self.loop.run_until_complete(self.server.start())
         self.addCleanup(self._close)
@@ -291,12 +296,15 @@ class AlertsEndpointTest(unittest.TestCase):
         self.loop.run_until_complete(self.server.stop())
         self.loop.close()
 
-    def _post(self, path: str, token: str, payload) -> tuple:
+    def _post(self, path: str, payload,
+              token: str = "write-sekrit",
+              header: str = "X-Alert-Api-Token") -> tuple:
         body = payload if isinstance(payload, bytes) else json.dumps(
             payload).encode("utf-8")
+        auth = f"{header}: {token}\r\n" if header else ""
         request = (
             f"POST {path} HTTP/1.1\r\n"
-            f"Host: h\r\nX-Alert-Token: {token}\r\n"
+            f"Host: h\r\n{auth}"
             "Content-Type: application/json\r\n"
             f"Content-Length: {len(body)}\r\n"
             "Connection: close\r\n\r\n"
@@ -305,12 +313,25 @@ class AlertsEndpointTest(unittest.TestCase):
         return _status(data), _body(data)
 
     def test_create_requires_token(self) -> None:
-        status, body = self._post("/alerts", "", {"kind": "price"})
+        status, body = self._post("/alerts", {"kind": "price"}, token="")
         self.assertEqual(status, 401)
         self.assertEqual(body, {"error": "unauthorized"})
 
+    def test_create_rejects_public_status_token(self) -> None:
+        status, body = self._post(
+            "/alerts", {"kind": "price"}, token="sekrit",
+            header="X-Alert-Token")
+        self.assertEqual(status, 401)
+        self.assertEqual(body, {"error": "unauthorized"})
+
+    def test_create_disabled_without_api_token(self) -> None:
+        self.server._api_token = ""
+        status, body = self._post("/alerts", {"kind": "price"}, token="")
+        self.assertEqual(status, 503)
+        self.assertEqual(body, {"error": "alert API disabled"})
+
     def test_create_unavailable_without_provider(self) -> None:
-        status, body = self._post("/alerts", "sekrit", {"kind": "price"})
+        status, body = self._post("/alerts", {"kind": "price"})
         self.assertEqual(status, 503)
         self.assertEqual(body, {"error": "alert endpoint unavailable"})
 
@@ -320,16 +341,27 @@ class AlertsEndpointTest(unittest.TestCase):
             return {"id": "ABCD", "kind": "candle", "target": 2450.0}
 
         self.server.set_alert_provider(fake)
-        status, body = self._post("/alerts", "sekrit", {
+        status, body = self._post("/alerts", {
             "kind": "candle", "symbol": "XAUUSD", "target": 2450.0,
             "direction": "above", "timeframe": "M15"})
         self.assertEqual(status, 200)
         self.assertEqual(body["ok"], True)
         self.assertEqual(body["alert"]["id"], "ABCD")
 
+    def test_api_token_query_accepted_for_dev(self) -> None:
+        async def fake(payload: dict) -> dict:
+            return {"id": "DEV1", "kind": "price"}
+
+        self.server.set_alert_provider(fake)
+        status, body = self._post(
+            "/alerts?api_token=write-sekrit", {"kind": "price"},
+            token="", header="")
+        self.assertEqual(status, 200)
+        self.assertEqual(body["alert"]["id"], "DEV1")
+
     def test_create_rejects_invalid_json(self) -> None:
         self.server.set_alert_provider(lambda payload: None)  # never called
-        status, body = self._post("/alerts", "sekrit", b"{not json")
+        status, body = self._post("/alerts", b"{not json")
         self.assertEqual(status, 400)
         self.assertEqual(body, {"error": "invalid json"})
 
@@ -338,7 +370,7 @@ class AlertsEndpointTest(unittest.TestCase):
             raise ValueError("invalid timeframe")
 
         self.server.set_alert_provider(fake)
-        status, body = self._post("/alerts", "sekrit", {"kind": "candle"})
+        status, body = self._post("/alerts", {"kind": "candle"})
         self.assertEqual(status, 400)
         self.assertEqual(body, {"error": "invalid timeframe"})
 
@@ -347,7 +379,7 @@ class AlertsEndpointTest(unittest.TestCase):
             raise LookupError("symbol unavailable")
 
         self.server.set_alert_provider(fake)
-        status, body = self._post("/alerts", "sekrit", {"kind": "price"})
+        status, body = self._post("/alerts", {"kind": "price"})
         self.assertEqual(status, 503)
         self.assertEqual(body, {"error": "symbol unavailable"})
 
@@ -356,12 +388,12 @@ class AlertsEndpointTest(unittest.TestCase):
             raise RuntimeError("boom")
 
         self.server.set_alert_provider(broken)
-        status, body = self._post("/alerts", "sekrit", {"kind": "price"})
+        status, body = self._post("/alerts", {"kind": "price"})
         self.assertEqual(status, 500)
         self.assertEqual(body, {"error": "alert creation failed"})
 
     def test_cancel_unavailable_without_provider(self) -> None:
-        status, body = self._post("/alerts/cancel", "sekrit",
+        status, body = self._post("/alerts/cancel",
                                   {"kind": "price", "id": "ABCD"})
         self.assertEqual(status, 503)
         self.assertEqual(body, {"error": "alert cancel endpoint unavailable"})
@@ -372,7 +404,7 @@ class AlertsEndpointTest(unittest.TestCase):
             return {"id": "ABCD", "kind": "price"}
 
         self.server.set_cancel_alert_provider(fake)
-        status, body = self._post("/alerts/cancel", "sekrit",
+        status, body = self._post("/alerts/cancel",
                                   {"kind": "price", "id": "ABCD"})
         self.assertEqual(status, 200)
         self.assertEqual(body, {"ok": True})
@@ -382,7 +414,7 @@ class AlertsEndpointTest(unittest.TestCase):
             raise LookupError("alert not found")
 
         self.server.set_cancel_alert_provider(fake)
-        status, body = self._post("/alerts/cancel", "sekrit",
+        status, body = self._post("/alerts/cancel",
                                   {"kind": "price", "id": "ABCD"})
         self.assertEqual(status, 404)
         self.assertEqual(body, {"error": "alert not found"})

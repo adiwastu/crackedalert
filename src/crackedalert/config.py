@@ -41,6 +41,10 @@ class Settings:
     # Alert-status HTTP endpoint for the mobile alarm app. Empty token
     # disables the endpoint entirely (safe default).
     alert_status_token: str = ""
+    # Separate write token for POST /alerts and /alerts/cancel. The status
+    # token is stamped into the public command-builder page, so it must not
+    # be able to create or cancel alerts; empty disables the write routes.
+    alert_api_token: str = ""
     alert_status_port: int = 8190
     # Hours from UTC for times printed in logs. Server logs stay UTC;
     # this only affects lines meant to be read against a chart, where
@@ -126,6 +130,7 @@ def load_settings() -> Settings:
         trade_symbol=os.environ.get("TRADE_SYMBOL", "XAUUSD").strip().upper()
         or "XAUUSD",
         alert_status_token=os.environ.get("ALERT_STATUS_TOKEN", "").strip(),
+        alert_api_token=os.environ.get("ALERT_API_TOKEN", "").strip(),
         alert_status_port=int(
             os.environ.get("ALERT_STATUS_PORT", "8190").strip() or "8190"),
         display_utc_offset=float(

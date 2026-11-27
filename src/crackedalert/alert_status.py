@@ -5,8 +5,10 @@ decide whether to ring until dismissed. This module is deliberately
 stdlib-only (no new dependency): an asyncio server that answers routes
 inside the bot's existing event loop.
 
-Routes (all require the ``ALERT_STATUS_TOKEN`` as ``?token=`` or the
-``X-Alert-Token`` header):
+Routes (read routes require the ``ALERT_STATUS_TOKEN`` as ``?token=`` or
+the ``X-Alert-Token`` header; the two write routes require the separate
+``ALERT_API_TOKEN`` as ``?api_token=`` or the ``X-Alert-Api-Token``
+header, because the status token is public in the command-builder page):
 
     GET  /alert-status
         -> 200 {"active": false}                       (no alert running)
@@ -36,6 +38,7 @@ Routes (all require the ``ALERT_STATUS_TOKEN`` as ``?token=`` or the
         -> 200 {"ok": true, "alert": {...}}         (created)
         -> 400 {"error": "..."}                     (invalid payload)
         -> 503 {"error": "..."}                     (feed unavailable)
+        -> 503 {"error": "alert API disabled"}      (no ALERT_API_TOKEN)
         -> 401 {"error": "unauthorized"}
 
     POST /alerts/cancel  (JSON: {kind, id})
@@ -142,9 +145,14 @@ class AlertStatusServer:
                  orders_provider: Optional[Callable[[], Awaitable[dict]]] = None,
                  register_fcm: Optional[Callable[[str], Awaitable[bool]]] = None,
                  alert_provider: Optional[Callable[[dict], Awaitable[dict]]] = None,
-                 cancel_provider: Optional[Callable[[dict], Awaitable[dict]]] = None
+                 cancel_provider: Optional[Callable[[dict], Awaitable[dict]]] = None,
+                 api_token: str = ""
                  ) -> None:
         self._token = token
+        # Separate write secret for /alerts and /alerts/cancel: the status
+        # token is public (stamped into the command-builder page), so it must
+        # not be able to create or cancel alerts.
+        self._api_token = api_token
         self._active = active
         self._host = host
         self._port = port
@@ -231,15 +239,28 @@ class AlertStatusServer:
                         headers: Optional[dict] = None,
                         body: bytes = b"") -> None:
         parsed = urlsplit(target)
-        token = self._query_param(parsed.query, "token")
-        if not token:
-            token = ((headers or {}).get("x-alert-token") or "").strip()
-        if not token or not self._token \
-                or not hmac.compare_digest(token, self._token):
-            await self._respond(writer, 401, _json({"error": "unauthorized"}))
-            return
-
         path = parsed.path.rstrip("/")
+        write = method == "POST" and path in ("/alerts", "/alerts/cancel")
+        if write:
+            if not self._api_token:
+                await self._respond(
+                    writer, 503, _json({"error": "alert API disabled"}))
+                return
+            token = ((headers or {}).get("x-alert-api-token") or "").strip()
+            if not token:
+                token = self._query_param(parsed.query, "api_token")
+            if not token or not hmac.compare_digest(token, self._api_token):
+                await self._respond(writer, 401, _json({"error": "unauthorized"}))
+                return
+        else:
+            token = self._query_param(parsed.query, "token")
+            if not token:
+                token = ((headers or {}).get("x-alert-token") or "").strip()
+            if not token or not self._token \
+                    or not hmac.compare_digest(token, self._token):
+                await self._respond(writer, 401, _json({"error": "unauthorized"}))
+                return
+
         if method == "GET" and path == "/alert-status":
             if self._active.active:
                 body = _json({"active": True,
@@ -419,4 +440,5 @@ def build(settings) -> "AlertStatusServer":
     token = getattr(settings, "alert_status_token", "") or ""
     port = getattr(settings, "alert_status_port", None) or 8190
     return AlertStatusServer(token=token, port=int(port),
-                             active=ActiveAlert())
+                             active=ActiveAlert(),
+                             api_token=getattr(settings, "alert_api_token", "") or "")
