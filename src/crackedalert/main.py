@@ -7,6 +7,7 @@
 import argparse
 import asyncio
 import logging
+import math
 import signal
 import sys
 import time
@@ -18,18 +19,18 @@ from telegram.ext import Application
 
 from .alerts import (AlertEngine, AlertStore, CandleAlertEngine,
                      CandleAlertStore, CANDLE_ABOVE, CANDLE_BELOW,
-                     CROSSING_DOWN, CROSSING_UP, KIND_ZONE)
+                     CROSSING_DOWN, CROSSING_UP, KIND_ZONE, infer_direction)
 from .alert_status import ActiveAlert, AlertStatusServer
 from .bias import (BiasMachine, BiasStore, absorbed_message,
                    flipped_kind_from_note, regime_flip_message,
                    seeded_message, strike_message, zone_label)
 from .bot import formatting as fmt
 from .bot.formatting import BOT_COMMANDS
-from .bot.handlers import Handlers, order_success_text, parse_trade
+from .bot.handlers import Handlers, SYMBOL_RE, order_success_text, parse_trade
 from .bot.subscriptions import SubscriptionStore
 from .config import ConfigError, Settings, load_settings, fcm_service_account
 from .ctrader import client as ct
-from .ctrader.candles import CandleFeed
+from .ctrader.candles import CandleFeed, TIMEFRAMES as CANDLE_TIMEFRAMES
 from .ctrader.market import MarketData
 from .ctrader.tokens import (TokenError, TokenStore, authorize_url,
                              make_selfheal_refresh)
@@ -593,6 +594,89 @@ async def _run_bot(settings: Settings) -> None:
                              markets[feed_account.environment],
                              feed_account.ctid_account_id,
                              [candle_engine, wave_service])
+
+    # ------------------------------------------------------------------
+    # Alert API for the chart UI.
+    #
+    # The chart uses the same price / candle-close alert stores as the
+    # Telegram commands, so the existing engines deliver the alert through
+    # the normal notifier and delete it after firing. This is a narrow
+    # write API: create and cancel only, owner chat = first allowed chat.
+    # ------------------------------------------------------------------
+    owner_chat = settings.allowed_chat_ids[0]
+
+    async def create_alert_provider(payload: dict) -> dict:
+        kind = str(payload.get("kind", "")).strip().lower()
+        symbol = str(payload.get("symbol", "")).strip().upper()
+        if not SYMBOL_RE.match(symbol):
+            raise ValueError("invalid symbol")
+        try:
+            target = float(payload.get("target"))
+        except (TypeError, ValueError):
+            raise ValueError("invalid price")
+        if not math.isfinite(target) or target <= 0:
+            raise ValueError("invalid price")
+        note = str(payload.get("note") or "").strip()[:400]
+
+        if kind == "price":
+            quote = await feed.ensure(symbol)
+            if quote is None:
+                raise LookupError("symbol unavailable")
+            live = (quote[0] + quote[1]) / 2.0
+            alert = store.create(owner_chat, symbol, target,
+                                 infer_direction(live, target),
+                                 note or "OpenCharts price alert")
+            return {
+                "id": alert.id,
+                "kind": "price",
+                "symbol": alert.symbol,
+                "target": alert.target,
+                "direction": alert.direction,
+                "message": alert.message,
+            }
+
+        if kind == "candle":
+            timeframe = str(payload.get("timeframe", "")).strip().upper()
+            if timeframe not in CANDLE_TIMEFRAMES:
+                raise ValueError("invalid timeframe")
+            direction = str(payload.get("direction", "")).strip().upper()
+            if direction not in (CANDLE_ABOVE, CANDLE_BELOW):
+                raise ValueError("invalid direction")
+            last_close = await candle_feed.last_close(symbol, timeframe)
+            if last_close is None:
+                raise LookupError("candles unavailable")
+            alert = candle_store.create(
+                owner_chat, symbol, timeframe, target, direction,
+                note or "OpenCharts candle close alert")
+            return {
+                "id": alert.id,
+                "kind": "candle",
+                "symbol": alert.symbol,
+                "timeframe": alert.timeframe,
+                "target": alert.target,
+                "direction": alert.direction,
+                "message": alert.message,
+            }
+
+        raise ValueError("invalid kind")
+
+    async def cancel_alert_provider(payload: dict) -> dict:
+        kind = str(payload.get("kind", "")).strip().lower()
+        alert_id = str(payload.get("id", "")).strip().upper()
+        if not alert_id:
+            raise ValueError("invalid id")
+        if kind == "price":
+            removed = store.cancel(alert_id, owner_chat)
+        elif kind == "candle":
+            removed = candle_store.cancel(alert_id, owner_chat)
+        else:
+            raise ValueError("invalid kind")
+        if not removed:
+            raise LookupError("alert not found")
+        return {"id": alert_id, "kind": kind}
+
+    status_server.set_alert_provider(create_alert_provider)
+    status_server.set_cancel_alert_provider(cancel_alert_provider)
 
     def make_on_connected(env: str):
         async def on_connected() -> None:

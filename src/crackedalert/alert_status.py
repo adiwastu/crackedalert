@@ -31,6 +31,24 @@ Routes (all require the ``ALERT_STATUS_TOKEN`` as ``?token=`` or the
                                                      alert superseded it)
         -> 401 {"error": "unauthorized"}
 
+    POST /alerts     (JSON: {kind, symbol, target, direction?, timeframe?,
+                            note?})
+        -> 200 {"ok": true, "alert": {...}}         (created)
+        -> 400 {"error": "..."}                     (invalid payload)
+        -> 503 {"error": "..."}                     (feed unavailable)
+        -> 401 {"error": "unauthorized"}
+
+    POST /alerts/cancel  (JSON: {kind, id})
+        -> 200 {"ok": true}                         (cancelled)
+        -> 404 {"error": "alert not found"}
+        -> 400 {"error": "..."}                     (invalid payload)
+        -> 401 {"error": "unauthorized"}
+
+    The alert-creation routes exist so the chart UI can place the same
+    price / candle-close alerts as the Telegram commands. They go through
+    the live AlertStore / CandleAlertStore, so the normal engines deliver
+    them through the normal Telegram path and delete them after firing.
+
     POST /register-fcm   (JSON body: {"token": "<fcm device token>"})
         -> 200 {"ok": true, "devices": <n>}         (registered)
         -> 400 {"error": "no token"}                (missing body token)
@@ -122,7 +140,9 @@ class AlertStatusServer:
     def __init__(self, token: str, active: ActiveAlert,
                  host: str = "127.0.0.1", port: int = 8190,
                  orders_provider: Optional[Callable[[], Awaitable[dict]]] = None,
-                 register_fcm: Optional[Callable[[str], Awaitable[bool]]] = None
+                 register_fcm: Optional[Callable[[str], Awaitable[bool]]] = None,
+                 alert_provider: Optional[Callable[[dict], Awaitable[dict]]] = None,
+                 cancel_provider: Optional[Callable[[dict], Awaitable[dict]]] = None
                  ) -> None:
         self._token = token
         self._active = active
@@ -134,11 +154,23 @@ class AlertStatusServer:
         # register_fcm: async (device_token) -> bool (True when new);
         # absent when the bot has no FCM credentials configured.
         self._register_fcm = register_fcm
+        # alert_provider / cancel_provider: async (payload dict) -> result;
+        # wired by main.py to the live alert stores and feeds.
+        self._alert_provider = alert_provider
+        self._cancel_provider = cancel_provider
         self._server: Optional[asyncio.AbstractServer] = None
 
     def set_orders_provider(self, provider) -> None:
         """Attach (or swap) the async callable backing GET /orders."""
         self._orders_provider = provider
+
+    def set_alert_provider(self, provider) -> None:
+        """Attach the async callable backing POST /alerts."""
+        self._alert_provider = provider
+
+    def set_cancel_alert_provider(self, provider) -> None:
+        """Attach the async callable backing POST /alerts/cancel."""
+        self._cancel_provider = provider
 
     def set_register_fcm(self, register) -> None:
         """Attach the async callable backing POST /register-fcm."""
@@ -238,6 +270,10 @@ class AlertStatusServer:
                 writer, 200, _json({"ok": True, "cleared": cleared}))
         elif method == "POST" and path == "/register-fcm":
             await self._respond_register_fcm(writer, body)
+        elif method == "POST" and path == "/alerts/cancel":
+            await self._respond_cancel_alert(writer, body)
+        elif method == "POST" and path == "/alerts":
+            await self._respond_create_alert(writer, body)
         else:
             await self._respond(writer, 404, _json({"error": "not found"}))
 
@@ -266,6 +302,70 @@ class AlertStatusServer:
         log.info("fcm: device registered (%s)", "new" if is_new else
                  "already known")
         await self._respond(writer, 200, _json({"ok": True}))
+
+    async def _respond_create_alert(self, writer, body: bytes) -> None:
+        """POST /alerts: create a real price or candle-close alert."""
+        if self._alert_provider is None:
+            await self._respond(
+                writer, 503,
+                _json({"error": "alert endpoint unavailable"}))
+            return
+        payload = self._decode_payload(body)
+        if payload is None:
+            await self._respond(writer, 400, _json({"error": "invalid json"}))
+            return
+        try:
+            data = await self._alert_provider(payload)
+        except ValueError as e:
+            await self._respond(
+                writer, 400, _json({"error": str(e) or "invalid request"}))
+            return
+        except LookupError as e:
+            await self._respond(
+                writer, 503,
+                _json({"error": str(e) or "alert source unavailable"}))
+            return
+        except Exception as e:
+            log.warning("alert creation failed: %s", e)
+            await self._respond(
+                writer, 500, _json({"error": "alert creation failed"}))
+            return
+        await self._respond(writer, 200, _json({"ok": True, "alert": data}))
+
+    async def _respond_cancel_alert(self, writer, body: bytes) -> None:
+        """POST /alerts/cancel: delete an alert owned by the bot."""
+        if self._cancel_provider is None:
+            await self._respond(
+                writer, 503,
+                _json({"error": "alert cancel endpoint unavailable"}))
+            return
+        payload = self._decode_payload(body)
+        if payload is None:
+            await self._respond(writer, 400, _json({"error": "invalid json"}))
+            return
+        try:
+            await self._cancel_provider(payload)
+        except ValueError as e:
+            await self._respond(
+                writer, 400, _json({"error": str(e) or "invalid request"}))
+            return
+        except LookupError:
+            await self._respond(writer, 404, _json({"error": "alert not found"}))
+            return
+        except Exception as e:
+            log.warning("alert cancel failed: %s", e)
+            await self._respond(
+                writer, 500, _json({"error": "alert cancel failed"}))
+            return
+        await self._respond(writer, 200, _json({"ok": True}))
+
+    @staticmethod
+    def _decode_payload(body: bytes) -> Optional[dict]:
+        try:
+            payload = json.loads(body.decode("utf-8")) if body else {}
+        except (UnicodeDecodeError, ValueError):
+            return None
+        return payload if isinstance(payload, dict) else None
 
     async def _respond_orders(self, writer) -> None:
         """GET /orders: working orders per account from the UI provider."""

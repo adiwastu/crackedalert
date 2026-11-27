@@ -41,6 +41,8 @@ class DeployContractTest(unittest.TestCase):
         self.assertIn("handle /alert-status", text)
         self.assertIn("handle /ack", text)
         self.assertIn("handle /register-fcm", text)
+        self.assertIn("handle /alerts", text)
+        self.assertIn("handle /alerts/cancel", text)
         self.assertIn("reverse_proxy 127.0.0.1:8190", text)
 
     def test_deploy_rewrites_auto_managed_block(self) -> None:
