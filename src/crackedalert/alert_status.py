@@ -41,6 +41,9 @@ header, because the status token is public in the command-builder page):
         -> 503 {"error": "alert API disabled"}      (no ALERT_API_TOKEN)
         -> 401 {"error": "unauthorized"}
 
+        Chart-created alerts are always broadcast to every subscriber
+        (the equivalent of the Telegram commands' --all flag).
+
     POST /alerts/cancel  (JSON: {kind, id})
         -> 200 {"ok": true}                         (cancelled)
         -> 404 {"error": "alert not found"}

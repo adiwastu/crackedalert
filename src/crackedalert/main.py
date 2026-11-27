@@ -626,7 +626,8 @@ async def _run_bot(settings: Settings) -> None:
             live = (quote[0] + quote[1]) / 2.0
             alert = store.create(owner_chat, symbol, target,
                                  infer_direction(live, target),
-                                 note or "OpenCharts price alert")
+                                 note or "OpenCharts price alert",
+                                 broadcast=True)
             return {
                 "id": alert.id,
                 "kind": "price",
@@ -634,6 +635,7 @@ async def _run_bot(settings: Settings) -> None:
                 "target": alert.target,
                 "direction": alert.direction,
                 "message": alert.message,
+                "broadcast": True,
             }
 
         if kind == "candle":
@@ -648,7 +650,7 @@ async def _run_bot(settings: Settings) -> None:
                 raise LookupError("candles unavailable")
             alert = candle_store.create(
                 owner_chat, symbol, timeframe, target, direction,
-                note or "OpenCharts candle close alert")
+                note or "OpenCharts candle close alert", broadcast=True)
             return {
                 "id": alert.id,
                 "kind": "candle",
@@ -657,6 +659,7 @@ async def _run_bot(settings: Settings) -> None:
                 "target": alert.target,
                 "direction": alert.direction,
                 "message": alert.message,
+                "broadcast": True,
             }
 
         raise ValueError("invalid kind")

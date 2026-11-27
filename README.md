@@ -72,6 +72,8 @@ CTRADER_ACCOUNTS={"main":{"env":"live","id":12345678},"demo":{"env":"demo","id":
 
 For the alarm-app endpoint (ring until dismissed), see [`ALARM_APP.md`](ALARM_APP.md) and set `ALERT_STATUS_TOKEN` / `ALERT_STATUS_PORT`.
 
+The chart UI's alert create/cancel routes need a **separate** `ALERT_API_TOKEN` (the status token is public in the command-builder page). Set it in `/etc/cracked_alert/.env_cracked`; empty disables `POST /alerts` and `POST /alerts/cancel`. Alerts created through this route always broadcast to every subscriber (the `--all` behaviour). The Cloudflare Worker that fronts the chart stores the same value as its `ALERT_API_TOKEN` secret.
+
 ---
 
 ## Local Setup
