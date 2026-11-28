@@ -21,6 +21,17 @@ alert.hotland3x3.my.id {
 	handle /alerts {
 		reverse_proxy 127.0.0.1:8190
 	}
+	# ForexFactory weekly calendar for the chart's News panel. Cloudflare
+	# Workers cannot fetch this feed reliably (the CDN rate-limits its
+	# egress), so the VPS fetches it and the Worker caches the result.
+	handle /news/forexfactory {
+		rewrite * /ff_calendar_thisweek.json
+		reverse_proxy https://nfs.faireconomy.media {
+			header_up Host nfs.faireconomy.media
+			header_up User-Agent "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+			header_up Referer "https://www.forexfactory.com/"
+		}
+	}
 	# Static command-builder UI for everything else. No-cache is deliberate:
 	# the served page carries the stamped version + alert-status token, and
 	# mobile WebViews cache aggressively, so stale copies used to keep
