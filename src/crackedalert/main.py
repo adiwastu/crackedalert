@@ -39,6 +39,7 @@ from .fcm import FcmSender, FCMTokenStore, load_service_account
 from .fvg import (IMBALANCE_ALERT_SPECS, ImbalanceGate, back_to_back,
                   candle_high, candle_low, fresh_imbalance, gap_bounds,
                   just_closed_ts, zone_name)
+from .feed_watch import FreezeWatch, describe_duration
 from .imbalance_seen import ImbalanceSeenStore
 from .nested_fvg import nested_entries
 from .quiet_hours import (HeldMessageStore, build_digest, is_quiet_now,
@@ -848,6 +849,37 @@ async def _run_bot(settings: Settings) -> None:
                         "data is stale, this boundary was not evaluated",
                         timeframe, newest_ts, expected)
 
+    # Freeze watchdog: a stale boundary used to be log-only, so a
+    # gateway that froze its trendbars for 52 hours (2026-11-27) paused
+    # every gap and candle alert with zero signal -- polls succeeded and
+    # ticks kept flowing. Ping the operator at the first skipped
+    # boundary, again every 6h while it lasts, and once more when fresh
+    # data returns. Non-urgent: held in quiet hours, flushed as digest.
+    freeze_watch = FreezeWatch(refire_after=6 * 3600.0)
+
+    async def feed_freeze_watchdog(newest_ts: int) -> None:
+        expected = just_closed_ts(time.time(), 60)
+        stale = newest_ts < expected
+        behind = int((expected - newest_ts) * 60) if stale else 0
+        event = freeze_watch.on_boundary(stale, behind, time.time())
+        if event is None:
+            return
+        if event.kind == "frozen":
+            await notify(
+                settings.allowed_chat_ids[0],
+                "\U0001f6a8 cTrader %s candle feed is frozen: newest H1 bar "
+                "is %s behind real time. New-gap and candle alerts are "
+                "paused until it unsticks (spot ticks still flow)."
+                % (feed_account.environment,
+                   describe_duration(event.behind_seconds)))
+        else:
+            await notify(
+                settings.allowed_chat_ids[0],
+                "\u2705 candle feed is fresh again after %s frozen. The "
+                "boundaries in between were never evaluated -- run "
+                "/imbalance to re-check, and re-arm any zone you expected."
+                % describe_duration(event.frozen_for_seconds))
+
     async def imbalance_verdict() -> Optional[dict]:
         """Fetch the last 3 completed H1 bars and evaluate them.
 
@@ -879,6 +911,13 @@ async def _run_bot(settings: Settings) -> None:
         newest_ts = (int(bars[-1].get("utcTimestampInMinutes", 0) or 0)
                      if bars else 0)
         warn_if_stale("H1", newest_ts, 60)
+        # The watchdog must never cost a real alert: a Telegram failure
+        # in its notify would otherwise abort the imbalance evaluation
+        # for this boundary.
+        try:
+            await feed_freeze_watchdog(newest_ts)
+        except Exception:
+            log.exception("feed freeze watchdog failed")
         if which is None:
             return
         previous = imbalance_gate.last_seen
