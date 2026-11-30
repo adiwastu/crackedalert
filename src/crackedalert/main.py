@@ -607,6 +607,21 @@ async def _run_bot(settings: Settings) -> None:
     # ------------------------------------------------------------------
     owner_chat = settings.allowed_chat_ids[0]
 
+    async def confirm_opencharts_alert(card: str) -> None:
+        """Send the normal alert-set card to the owner, marked OpenCharts."""
+        try:
+            await app.bot.send_message(
+                owner_chat,
+                fmt.opencharts_alert_set(card),
+                parse_mode=ParseMode.HTML,
+                disable_web_page_preview=True,
+            )
+            log.info("OpenCharts alert confirmation sent to chat %s",
+                     owner_chat)
+        except Exception as e:
+            # The alert is already stored; a Telegram hiccup must not fail it.
+            log.warning("OpenCharts alert confirmation failed: %s", e)
+
     async def create_alert_provider(payload: dict) -> dict:
         kind = str(payload.get("kind", "")).strip().lower()
         symbol = str(payload.get("symbol", "")).strip().upper()
@@ -629,6 +644,7 @@ async def _run_bot(settings: Settings) -> None:
                                  infer_direction(live, target),
                                  note or "OpenCharts price alert",
                                  broadcast=True)
+            await confirm_opencharts_alert(fmt.alert_set(alert, live))
             return {
                 "id": alert.id,
                 "kind": "price",
@@ -652,6 +668,8 @@ async def _run_bot(settings: Settings) -> None:
             alert = candle_store.create(
                 owner_chat, symbol, timeframe, target, direction,
                 note or "OpenCharts candle close alert", broadcast=True)
+            await confirm_opencharts_alert(
+                fmt.candle_alert_set(alert, last_close))
             return {
                 "id": alert.id,
                 "kind": "candle",

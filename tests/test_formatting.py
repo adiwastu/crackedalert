@@ -109,6 +109,12 @@ class AlertSetTests(unittest.TestCase):
         self.assertIn("AB12", text)
         self.assertIn("XAUUSD", text)
 
+    def test_opencharts_alert_set_marks_origin_and_broadcast(self):
+        text = fmt.opencharts_alert_set("cracked alert set (id: AB12).")
+        self.assertIn("Alert set via OpenCharts", text)
+        self.assertIn("AB12", text)
+        self.assertIn("Broadcast to all subscribers", text)
+
     def test_alert_list(self):
         alerts = [Alert("AB12", 111, "XAUUSD", 2450.0, CROSSING_UP, "n1"),
                   Alert("CD34", 111, "EURUSD", 1.1, CROSSING_DOWN, "n2")]

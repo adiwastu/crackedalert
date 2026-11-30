@@ -61,6 +61,16 @@ def alert_set(alert: Alert, live_price: float) -> str:
                esc(alert.message), _trim(live_price), esc(relation)))
 
 
+def opencharts_alert_set(card: str) -> str:
+    """The normal alert-set card, marked as coming from the chart UI.
+
+    OpenCharts alerts always broadcast, so the card also says that. The card
+    itself is already HTML-escaped by alert_set/candle_alert_set."""
+    return ("\U0001f5a5 <b>Alert set via OpenCharts</b>\n\n"
+            "%s\n\n"
+            "<i>Broadcast to all subscribers.</i>" % card)
+
+
 # --------------------------------------------------------------------------
 # alert fired
 # --------------------------------------------------------------------------
