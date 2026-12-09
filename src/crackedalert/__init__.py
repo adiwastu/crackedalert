@@ -3,7 +3,7 @@
 import os
 import subprocess
 
-__version__ = "2.0.99"
+__version__ = "2.0.101"
 
 _REPO_ROOT = os.path.dirname(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
