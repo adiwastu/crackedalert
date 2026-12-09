@@ -17,7 +17,7 @@ from crackedalert.scheduled_order import (MAX_ATTEMPTS, ScheduledOrderRunner,
                                           ScheduledOrderStore, in_band,
                                           next_occurrence, parse_fire_time)
 
-SPEC = "2336 2330 n 3 1 5k"
+SPEC = "2336 2330 3 1 5k"
 
 
 def run(coro):
@@ -99,7 +99,7 @@ class FakeTrader:
             self.fail_times -= 1
             raise self.error
         plan = risk.plan_pending(2340.0, 2340.3, args.entry, args.sl,
-                                 args.widen, args.rr, args.risk_pct,
+                                 args.rr, args.risk_pct,
                                  10000.0)
         result = OrderResult(order_id=777, execution_type="ORDER_PLACED")
         symbol = SymbolInfo(symbol_id=1, name="XAUUSD", digits=2,
@@ -176,10 +176,10 @@ class ParseLaterTests(unittest.TestCase):
 
     def test_arm_named_flag_spec(self):
         kind, args = parse_later(
-            "/later 06:30 2330 2350 p --entry 2336 --sl 2341 --widen n "
+            "/later 06:30 2330 2350 p --entry 2336 --sl 2341 "
             "--rr 3 --risk 1 --account 5k")
         self.assertEqual(kind, "arm")
-        self.assertEqual(args.spec, "--entry 2336 --sl 2341 --widen n "
+        self.assertEqual(args.spec, "--entry 2336 --sl 2341 "
                                     "--rr 3 --risk 1 --account 5k")
 
     def test_arm_with_rule_parameter_flags(self):

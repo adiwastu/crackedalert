@@ -151,10 +151,12 @@ class FrontendContractTest(unittest.TestCase):
 
     def test_trade_builder_emits_named_flags(self) -> None:
         # v2.0.61: every builder copies named-flag commands (flag form is
-        # the only syntax the UI produces now).
+        # the only syntax the UI produces now). v2.0.93: widen is decided
+        # by the auto rule, so the builder never emits it.
         self.assertIn("'/m','--sl'", self.ui)
         self.assertIn("'/p','--entry'", self.ui)
-        self.assertIn("'--widen'", self.ui)
+        self.assertNotIn("'--widen'", self.ui)
+        self.assertNotIn("Widen</label>", self.ui)
         self.assertIn("'--rr'", self.ui)
         self.assertIn("'--risk'", self.ui)
         self.assertIn("'--account'", self.ui)
@@ -210,11 +212,13 @@ class FrontendContractTest(unittest.TestCase):
 
     def test_later_builder_emits_grammar(self) -> None:
         # v2.0.80: the rule parameters ride named flags too, so the whole
-        # /later command is flag-form like every other builder.
+        # /later command is flag-form like every other builder. v2.0.93:
+        # no widen token (the auto rule decides).
         self.assertIn("base=['/later','--time',t,'--band-low',lo,"
                       "'--band-high',hi,'p','--entry',entry,'--sl',sl",
                       self.ui)
-        self.assertIn("'--widen',S.widen", self.ui)
+        self.assertNotIn("'--widen',S.widen", self.ui)
+        self.assertNotIn("S.widen", self.ui)
         self.assertIn("'--rr',String(S.rr)", self.ui)
         self.assertIn("'--risk',String(S.risk)", self.ui)
         self.assertIn("'--account',S.acct", self.ui)

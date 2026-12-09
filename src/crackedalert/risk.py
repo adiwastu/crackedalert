@@ -11,6 +11,20 @@ from typing import Optional
 
 WIDEN_AMOUNT = 1.00           # absolute price units (= 10 pips on XAUUSD)
 WIDEN_LABEL = " (tambah 10 pips)"
+# Auto-widen rule: the stop widens by WIDEN_AMOUNT only when the trade is
+# tight -- |entry - original SL| at or under this distance. No user option:
+# the distance decides (owner's rule, 2026-12-09).
+AUTO_WIDEN_MAX_DIST = 3.5
+
+
+def should_widen(entry_ref: float, sl: float) -> bool:
+    """The widen decision: |entry price - original SL price| <= 3.5.
+
+    entry_ref is the trade's entry reference -- market: the fill side
+    (ask for BUY, bid for SELL); pending: the raw entry level. Must be
+    called with the ORIGINAL (pre-widen) SL.
+    """
+    return abs(entry_ref - sl) <= AUTO_WIDEN_MAX_DIST
 
 BUY = "BUY"
 SELL = "SELL"
@@ -49,12 +63,13 @@ def _lots(risk_usd: float, dist: float, usd_per_point_per_lot: float,
 
 
 def _build(direction: str, order_kind: str, entry_ref: float,
-           placement_price: Optional[float], sl: float, widen: bool,
+           placement_price: Optional[float], sl: float,
            rr: float, risk_pct: float, balance: float, spread: float,
            usd_per_point_per_lot: float, min_lots: float,
            lot_step: float, risk_usd_override: Optional[float] = None,
            basis: Optional[float] = None, smart_sl: Optional[float] = None
            ) -> TradePlan:
+    widen = should_widen(entry_ref, sl)
     widen_label = ""
     if widen:
         sl = sl - WIDEN_AMOUNT if direction == BUY else sl + WIDEN_AMOUNT
@@ -98,7 +113,7 @@ def _build(direction: str, order_kind: str, entry_ref: float,
         smart_risk_pct=smart_risk_pct)
 
 
-def plan_market(bid: float, ask: float, sl: float, widen: bool, rr: float,
+def plan_market(bid: float, ask: float, sl: float, rr: float,
                 risk_pct: float, balance: float,
                 usd_per_point_per_lot: float = 100.0,
                 min_lots: float = 0.01,
@@ -108,7 +123,8 @@ def plan_market(bid: float, ask: float, sl: float, widen: bool, rr: float,
     """Market order: entry reference is the side cTrader actually fills.
 
     Direction is inferred against the mid-price, then the math entry
-    becomes ask for BUY, bid for SELL.
+    becomes ask for BUY, bid for SELL. Widen is automatic: the stop
+    widens when |fill - SL| <= AUTO_WIDEN_MAX_DIST (should_widen).
 
     risk_usd overrides the percentage-based risk (dollar mode): when set,
     risk_pct is ignored and the exact dollar amount is used.
@@ -123,13 +139,13 @@ def plan_market(bid: float, ask: float, sl: float, widen: bool, rr: float,
     mid = (bid + ask) / 2.0
     direction = BUY if sl < mid else SELL
     entry_ref = ask if direction == BUY else bid
-    return _build(direction, MARKET, entry_ref, None, sl, widen, rr,
+    return _build(direction, MARKET, entry_ref, None, sl, rr,
                   risk_pct, balance, ask - bid,
                   usd_per_point_per_lot, min_lots, lot_step,
                   risk_usd_override=risk_usd, smart_sl=smart_sl)
 
 
-def plan_pending(bid: float, ask: float, entry: float, sl: float, widen: bool,
+def plan_pending(bid: float, ask: float, entry: float, sl: float,
                  rr: float, risk_pct: float, balance: float,
                  usd_per_point_per_lot: float = 100.0,
                  min_lots: float = 0.01,
@@ -139,7 +155,8 @@ def plan_pending(bid: float, ask: float, entry: float, sl: float, widen: bool,
     """Pending order: placement price is spread-offset (BUY above, SELL
     below); LIMIT/STOP inferred from where the placement price sits relative
     to the current book. SL/TP/dist/lots are computed off the placement
-    price (the actual fill), not the raw entry.
+    price (the actual fill), not the raw entry. Widen is automatic against
+    the RAW entry level (not the placement fill): should_widen(entry, SL).
 
     risk_usd overrides the percentage-based risk (dollar mode): when set,
     risk_pct is ignored and the exact dollar amount is used.
@@ -160,7 +177,7 @@ def plan_pending(bid: float, ask: float, entry: float, sl: float, widen: bool,
         placement = entry - spread
         order_kind = STOP if placement < bid else LIMIT
 
-    return _build(direction, order_kind, entry, placement, sl, widen, rr,
+    return _build(direction, order_kind, entry, placement, sl, rr,
                   risk_pct, balance, spread,
                   usd_per_point_per_lot, min_lots, lot_step,
                   risk_usd_override=risk_usd, basis=placement,

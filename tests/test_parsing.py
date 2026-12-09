@@ -89,56 +89,56 @@ class GuardParsing(unittest.TestCase):
 
 class TradeParsing(unittest.TestCase):
     def test_market(self):
-        t = handlers.parse_trade("/m 2440.00 y 2 0.5 10k", is_market=True)
+        t = handlers.parse_trade("/m 2440.00 2 0.5 10k", is_market=True)
         self.assertIsNone(t.entry)
         self.assertEqual(
-            (t.sl, t.widen, t.rr, t.risk_pct, t.account),
-            (2440.0, True, 2.0, 0.5, "10k"))
+            (t.sl, t.rr, t.risk_pct, t.account),
+            (2440.0, 2.0, 0.5, "10k"))
 
     def test_pending(self):
-        t = handlers.parse_trade("/p 2450.00 2455.00 n 3 1 5k",
+        t = handlers.parse_trade("/p 2450.00 2455.00 3 1 5k",
                                  is_market=False)
         self.assertEqual(t.entry, 2450.0)
         self.assertEqual(
-            (t.sl, t.widen, t.rr, t.risk_pct, t.account),
-            (2455.0, False, 3.0, 1.0, "5k"))
+            (t.sl, t.rr, t.risk_pct, t.account),
+            (2455.0, 3.0, 1.0, "5k"))
 
     def test_market_broadcast_flag(self):
-        t = handlers.parse_trade("/m 2440.00 y 2 0.5 10k --all",
+        t = handlers.parse_trade("/m 2440.00 2 0.5 10k --all",
                                  is_market=True)
         self.assertTrue(t.broadcast)
         self.assertEqual(
-            (t.sl, t.widen, t.rr, t.risk_pct, t.account),
-            (2440.0, True, 2.0, 0.5, "10k"))
+            (t.sl, t.rr, t.risk_pct, t.account),
+            (2440.0, 2.0, 0.5, "10k"))
 
-        b = handlers.parse_trade("/m 2440.00 y 2 0.5 10k -all",
+        b = handlers.parse_trade("/m 2440.00 2 0.5 10k -all",
                                  is_market=True)
         self.assertTrue(b.broadcast)
 
     def test_pending_broadcast_flag(self):
-        t = handlers.parse_trade("/p 2450 2455 n 3 1 5k --all",
+        t = handlers.parse_trade("/p 2450 2455 3 1 5k --all",
                                  is_market=False)
         self.assertTrue(t.broadcast)
         self.assertEqual(t.entry, 2450.0)
         self.assertEqual(
-            (t.sl, t.widen, t.rr, t.risk_pct, t.account),
-            (2455.0, False, 3.0, 1.0, "5k"))
+            (t.sl, t.rr, t.risk_pct, t.account),
+            (2455.0, 3.0, 1.0, "5k"))
 
     def test_trade_broadcast_with_smart_sl(self):
         t = handlers.parse_trade(
-            "/m 2440 y 2 0.5 10k --smart-sl 2435 M5 --all",
+            "/m 2440 2 0.5 10k --smart-sl 2435 M5 --all",
             is_market=True)
         self.assertTrue(t.broadcast)
         self.assertEqual(t.smart_sl, 2435.0)
         self.assertEqual(t.smart_sl_tf, "M5")
 
     def test_trade_no_broadcast_default(self):
-        t = handlers.parse_trade("/m 2440 y 2 0.5 10k", is_market=True)
+        t = handlers.parse_trade("/m 2440 2 0.5 10k", is_market=True)
         self.assertFalse(t.broadcast)
 
     def test_smart_sl_with_timeframe(self):
         t = handlers.parse_trade(
-            "/m 2440 n 2 0.5 10k --smart-sl 2445.5 M5", is_market=True)
+            "/m 2440 2 0.5 10k --smart-sl 2445.5 M5", is_market=True)
         self.assertEqual(t.smart_sl, 2445.5)
         self.assertEqual(t.smart_sl_tf, "M5")
 
@@ -146,92 +146,100 @@ class TradeParsing(unittest.TestCase):
         # The positional <tf> <guard_price> pair was removed: --smart-sl is
         # the only guard syntax on /m and /p.
         with self.assertRaises(handlers.ParseError):
-            handlers.parse_trade("/m 2440 y 2 0.5 10k M15 4080",
+            handlers.parse_trade("/m 2440 2 0.5 10k M15 4080",
                                  is_market=True)
         with self.assertRaises(handlers.ParseError):
             handlers.parse_trade(
-                "/m 2440 y 2 0.5 10k --smart-sl 2435 M5 4080",
+                "/m 2440 2 0.5 10k --smart-sl 2435 M5 4080",
                 is_market=True)
 
     def test_smart_sl_short_flag_and_lowercase_tf(self):
         t = handlers.parse_trade(
-            "/p 2450 2455 n 3 1 5k -ss 2451.25 m15", is_market=False)
+            "/p 2450 2455 3 1 5k -ss 2451.25 m15", is_market=False)
         self.assertEqual((t.smart_sl, t.smart_sl_tf), (2451.25, "M15"))
 
     def test_smart_sl_requires_timeframe(self):
         with self.assertRaises(handlers.ParseError):
-            handlers.parse_trade("/m 2440 n 2 0.5 10k --smart-sl 2445.5",
+            handlers.parse_trade("/m 2440 2 0.5 10k --smart-sl 2445.5",
                                  is_market=True)
 
     def test_smart_sl_invalid_timeframe(self):
         with self.assertRaises(handlers.ParseError):
             handlers.parse_trade(
-                "/m 2440 n 2 0.5 10k --smart-sl 2445.5 W2", is_market=True)
+                "/m 2440 2 0.5 10k --smart-sl 2445.5 W2", is_market=True)
 
     def test_smart_sl_rejects_cc_pair_combination(self):
         with self.assertRaises(handlers.ParseError):
             handlers.parse_trade(
-                "/m 2440 n 2 0.5 10k --smart-sl 2445.5 M5 H1 4080",
+                "/m 2440 2 0.5 10k --smart-sl 2445.5 M5 H1 4080",
                 is_market=True)
 
     def test_wrong_arity(self):
         with self.assertRaises(handlers.ParseError):
-            handlers.parse_trade("/m 2440.00 y 2 0.5", is_market=True)
+            handlers.parse_trade("/m 2440.00 2 0.5", is_market=True)
         with self.assertRaises(handlers.ParseError):
-            handlers.parse_trade("/p 2450 2455 n 3 1 5k extra",
+            handlers.parse_trade("/p 2450 2455 3 1 5k extra",
                                  is_market=False)
 
-    def test_bad_widen(self):
-        with self.assertRaises(handlers.ParseError):
-            handlers.parse_trade("/m 2440.00 x 2 0.5 10k", is_market=True)
+    def test_old_widen_slot_gets_auto_hint(self):
+        # v2.0.93: widen is decided by |entry - SL| <= 3.5, not an option.
+        # The dropped positional y/n slot explains instead of failing with
+        # a confusing numeric error.
+        with self.assertRaises(handlers.ParseError) as cm:
+            handlers.parse_trade("/m 2440.00 y 2 0.5 10k", is_market=True)
+        self.assertIn("automatic", str(cm.exception))
+        with self.assertRaises(handlers.ParseError) as cm:
+            handlers.parse_trade("/p 2450.00 2455.00 n 3 1 5k",
+                                 is_market=False)
+        self.assertIn("automatic", str(cm.exception))
 
     def test_nonpositive_rr_or_risk(self):
         with self.assertRaises(handlers.ParseError):
-            handlers.parse_trade("/m 2440.00 y 0 0.5 10k", is_market=True)
+            handlers.parse_trade("/m 2440.00 0 0.5 10k", is_market=True)
         with self.assertRaises(handlers.ParseError):
-            handlers.parse_trade("/m 2440.00 y 2 -1 10k", is_market=True)
+            handlers.parse_trade("/m 2440.00 2 -1 10k", is_market=True)
 
     def test_dollar_risk_prefix(self):
-        t = handlers.parse_trade("/m 2440.00 y 2 $50 demo", is_market=True)
+        t = handlers.parse_trade("/m 2440.00 2 $50 demo", is_market=True)
         self.assertEqual(t.risk_usd, 50.0)
         self.assertEqual(t.risk_pct, 0.0)
         self.assertIsNone(t.entry)
 
     def test_dollar_risk_pending(self):
-        t = handlers.parse_trade("/p 2400.00 2395.00 n 3 $100 demo",
+        t = handlers.parse_trade("/p 2400.00 2395.00 3 $100 demo",
                                  is_market=False)
         self.assertEqual(t.risk_usd, 100.0)
         self.assertEqual(t.entry, 2400.0)
 
     def test_dollar_risk_decimal(self):
-        t = handlers.parse_trade("/m 2440.00 n 2 $12.50 demo",
+        t = handlers.parse_trade("/m 2440.00 2 $12.50 demo",
                                  is_market=True)
         self.assertAlmostEqual(t.risk_usd, 12.5)
 
     def test_dollar_risk_nonpositive_rejected(self):
         with self.assertRaises(handlers.ParseError):
-            handlers.parse_trade("/m 2440.00 y 2 $0 demo", is_market=True)
+            handlers.parse_trade("/m 2440.00 2 $0 demo", is_market=True)
         with self.assertRaises(handlers.ParseError):
-            handlers.parse_trade("/m 2440.00 y 2 $-5 demo", is_market=True)
+            handlers.parse_trade("/m 2440.00 2 $-5 demo", is_market=True)
 
     def test_dollar_risk_bad_number(self):
         with self.assertRaises(handlers.ParseError):
-            handlers.parse_trade("/m 2440.00 y 2 $abc demo", is_market=True)
+            handlers.parse_trade("/m 2440.00 2 $abc demo", is_market=True)
 
     def test_market_smart_sl(self):
-        t = handlers.parse_trade("/m 2440 y 2 0.5 10k --smart-sl 2435 M5",
+        t = handlers.parse_trade("/m 2440 2 0.5 10k --smart-sl 2435 M5",
                                  is_market=True)
         self.assertAlmostEqual(t.smart_sl, 2435.0)
         self.assertEqual(t.smart_sl_tf, "M5")
 
     def test_pending_smart_sl(self):
-        t = handlers.parse_trade("/p 2450 2440 y 2 0.5 10k --smart-sl 2445 H1",
+        t = handlers.parse_trade("/p 2450 2440 2 0.5 10k --smart-sl 2445 H1",
                                  is_market=False)
         self.assertAlmostEqual(t.smart_sl, 2445.0)
         self.assertEqual(t.smart_sl_tf, "H1")
 
     def test_smart_sl_short_alias(self):
-        t = handlers.parse_trade("/m 2440 y 2 0.5 10k -ss 2435 h1",
+        t = handlers.parse_trade("/m 2440 2 0.5 10k -ss 2435 h1",
                                  is_market=True)
         self.assertAlmostEqual(t.smart_sl, 2435.0)
         self.assertEqual(t.smart_sl_tf, "H1")
@@ -242,19 +250,19 @@ class TradeParsing(unittest.TestCase):
         for tf in ("H4", "D1", "W1", "MN1"):
             with self.assertRaises(handlers.ParseError):
                 handlers.parse_trade(
-                    "/m 2440 y 2 0.5 10k --smart-sl 2435 %s" % tf,
+                    "/m 2440 2 0.5 10k --smart-sl 2435 %s" % tf,
                     is_market=True)
 
     def test_smart_sl_with_cc_guard_rejected(self):
         # one soft-stop guard per trade: the positional CC pair conflicts
         with self.assertRaises(handlers.ParseError):
             handlers.parse_trade(
-                "/m 2440 y 2 0.5 10k --smart-sl 2435 M15 4080",
+                "/m 2440 2 0.5 10k --smart-sl 2435 M15 4080",
                 is_market=True)
 
     def test_smart_sl_with_broadcast_flag_ok(self):
         t = handlers.parse_trade(
-            "/m 2440 y 2 0.5 10k --smart-sl 2435 M15 --all",
+            "/m 2440 2 0.5 10k --smart-sl 2435 M15 --all",
             is_market=True)
         self.assertAlmostEqual(t.smart_sl, 2435.0)
         self.assertEqual(t.smart_sl_tf, "M15")
@@ -262,31 +270,31 @@ class TradeParsing(unittest.TestCase):
 
     def test_smart_sl_missing_price_raises(self):
         with self.assertRaises(handlers.ParseError):
-            handlers.parse_trade("/m 2440 y 2 0.5 10k --smart-sl",
+            handlers.parse_trade("/m 2440 2 0.5 10k --smart-sl",
                                  is_market=True)
 
     def test_smart_sl_bad_number_raises(self):
         with self.assertRaises(handlers.ParseError):
-            handlers.parse_trade("/m 2440 y 2 0.5 10k --smart-sl abc",
+            handlers.parse_trade("/m 2440 2 0.5 10k --smart-sl abc",
                                  is_market=True)
 
     def test_old_xmult_is_rejected(self):
         # x2-style smart multiplier is no longer a valid trailing token.
         with self.assertRaises(handlers.ParseError):
-            handlers.parse_trade("/m 2440 y 2 0.5 10k x2", is_market=True)
+            handlers.parse_trade("/m 2440 2 0.5 10k x2", is_market=True)
 
     def test_positional_cc_guard_pair_rejected(self):
         # The positional <tf> <guard_price> pair was removed from /m and
         # /p; --smart-sl (or /guard for existing positions) is the only
         # candle-close guard syntax now.
         for text in [
-            "/m 2440 y 2 0.5 10k M15 4080",
-            "/p 2450 2440 y 2 0.5 10k H1 2445",
-            "/m 2440 y 2 0.5 10k M15",
-            "/p 2450 2440 y 2 0.5 10k H1",
-            "/m 2440 y 2 0.5 10k X99 4080",
-            "/p 2450 2440 y 2 0.5 10k X99 2445",
-            "/m 2440 y 2 0.5 10k M15 abc",
+            "/m 2440 2 0.5 10k M15 4080",
+            "/p 2450 2440 2 0.5 10k H1 2445",
+            "/m 2440 2 0.5 10k M15",
+            "/p 2450 2440 2 0.5 10k H1",
+            "/m 2440 2 0.5 10k X99 4080",
+            "/p 2450 2440 2 0.5 10k X99 2445",
+            "/m 2440 2 0.5 10k M15 abc",
         ]:
             with self.assertRaises(handlers.ParseError):
                 handlers.parse_trade(
@@ -299,36 +307,43 @@ class NamedFlagTradeParsing(unittest.TestCase):
 
     def test_flag_mode_pending_full(self):
         t = handlers.parse_trade(
-            "/p --entry 2450 --sl 2455 --widen n --rr 3 --risk 1 "
+            "/p --entry 2450 --sl 2455 --rr 3 --risk 1 "
             "--account 5k", is_market=False)
         self.assertEqual(t.entry, 2450.0)
         self.assertEqual(
-            (t.sl, t.widen, t.rr, t.risk_pct, t.account),
-            (2455.0, False, 3.0, 1.0, "5k"))
+            (t.sl, t.rr, t.risk_pct, t.account),
+            (2455.0, 3.0, 1.0, "5k"))
 
     def test_flag_mode_market_full(self):
         t = handlers.parse_trade(
-            "/m --sl 2440 --rr 2 --risk 0.5 --account 10k --widen y",
+            "/m --sl 2440 --rr 2 --risk 0.5 --account 10k",
             is_market=True)
         self.assertIsNone(t.entry)
         self.assertEqual(
-            (t.sl, t.widen, t.rr, t.risk_pct, t.account),
-            (2440.0, True, 2.0, 0.5, "10k"))
+            (t.sl, t.rr, t.risk_pct, t.account),
+            (2440.0, 2.0, 0.5, "10k"))
 
     def test_flag_mode_aliases(self):
         t = handlers.parse_trade(
-            "/p -e 2450 --stop 2455 -w n --risk-reward 3 --risk 1 "
+            "/p -e 2450 --stop 2455 --risk-reward 3 --risk 1 "
             "--acct 5k", is_market=False)
         self.assertEqual(t.entry, 2450.0)
         self.assertEqual(
-            (t.sl, t.widen, t.rr, t.risk_pct, t.account),
-            (2455.0, False, 3.0, 1.0, "5k"))
+            (t.sl, t.rr, t.risk_pct, t.account),
+            (2455.0, 3.0, 1.0, "5k"))
 
-    def test_flag_mode_widen_defaults_n(self):
-        t = handlers.parse_trade(
-            "/p --entry 2450 --sl 2455 --rr 3 --risk 1 --account 5k",
-            is_market=False)
-        self.assertFalse(t.widen)
+    def test_flag_mode_rejects_widen(self):
+        # --widen is gone: the auto rule decides. Reject with the hint.
+        with self.assertRaises(handlers.ParseError) as cm:
+            handlers.parse_trade(
+                "/p --entry 2450 --sl 2455 --widen n --rr 3 --risk 1 "
+                "--account 5k", is_market=False)
+        self.assertIn("automatic", str(cm.exception))
+        with self.assertRaises(handlers.ParseError) as cm:
+            handlers.parse_trade(
+                "/m --sl 2440 --widen y --rr 2 --risk 0.5 --account 10k",
+                is_market=True)
+        self.assertIn("automatic", str(cm.exception))
 
     def test_flag_mode_any_order(self):
         t = handlers.parse_trade(
@@ -391,13 +406,13 @@ class CancelConditionParsing(unittest.TestCase):
 
     def test_pending_cancel_condition(self):
         t = handlers.parse_trade(
-            "/p 2450 2455 n 3 1 5k --cancel 2490", is_market=False)
+            "/p 2450 2455 3 1 5k --cancel 2490", is_market=False)
         self.assertEqual(t.cancel_price, 2490.0)
         self.assertIsNone(t.smart_sl)
 
     def test_pending_cancel_with_smart_sl_and_all(self):
         t = handlers.parse_trade(
-            "/p 2450 2455 n 3 1 5k --cancel 2490 --smart-sl 2448 M5 --all",
+            "/p 2450 2455 3 1 5k --cancel 2490 --smart-sl 2448 M5 --all",
             is_market=False)
         self.assertEqual(t.cancel_price, 2490.0)
         self.assertEqual((t.smart_sl, t.smart_sl_tf), (2448.0, "M5"))
@@ -405,7 +420,7 @@ class CancelConditionParsing(unittest.TestCase):
 
     def test_pending_cancel_any_order_in_rest(self):
         t = handlers.parse_trade(
-            "/p 2450 2455 n 3 1 5k --smart-sl 2448 M5 --cancel 2490",
+            "/p 2450 2455 3 1 5k --smart-sl 2448 M5 --cancel 2490",
             is_market=False)
         self.assertEqual(t.cancel_price, 2490.0)
         self.assertEqual((t.smart_sl, t.smart_sl_tf), (2448.0, "M5"))
@@ -418,12 +433,12 @@ class CancelConditionParsing(unittest.TestCase):
         self.assertEqual(t.entry, 2450.0)
 
     def test_no_cancel_condition_by_default(self):
-        t = handlers.parse_trade("/p 2450 2455 n 3 1 5k", is_market=False)
+        t = handlers.parse_trade("/p 2450 2455 3 1 5k", is_market=False)
         self.assertIsNone(t.cancel_price)
 
     def test_market_cancel_condition_rejected(self):
         with self.assertRaises(handlers.ParseError):
-            handlers.parse_trade("/m 2440 y 2 0.5 10k --cancel 2000",
+            handlers.parse_trade("/m 2440 2 0.5 10k --cancel 2000",
                                  is_market=True)
         with self.assertRaises(handlers.ParseError):
             handlers.parse_trade(
@@ -432,18 +447,18 @@ class CancelConditionParsing(unittest.TestCase):
 
     def test_cancel_missing_price(self):
         with self.assertRaises(handlers.ParseError):
-            handlers.parse_trade("/p 2450 2455 n 3 1 5k --cancel",
+            handlers.parse_trade("/p 2450 2455 3 1 5k --cancel",
                                  is_market=False)
 
     def test_cancel_bad_number(self):
         with self.assertRaises(handlers.ParseError):
-            handlers.parse_trade("/p 2450 2455 n 3 1 5k --cancel abc",
+            handlers.parse_trade("/p 2450 2455 3 1 5k --cancel abc",
                                  is_market=False)
 
     def test_cancel_trailing_garbage_rejected(self):
         with self.assertRaises(handlers.ParseError):
             handlers.parse_trade(
-                "/p 2450 2455 n 3 1 5k --cancel 2490 extra",
+                "/p 2450 2455 3 1 5k --cancel 2490 extra",
                 is_market=False)
 
     def test_ocancel_valid(self):

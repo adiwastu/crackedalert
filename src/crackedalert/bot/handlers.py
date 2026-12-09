@@ -52,7 +52,6 @@ class AlertArgs:
 class TradeArgs:
     entry: Optional[float]     # None for market orders
     sl: float
-    widen: bool
     rr: float
     risk_pct: float
     account: str
@@ -67,21 +66,28 @@ class TradeArgs:
 _TRADE_FLAG_NAMES = {
     "--entry": "entry", "-e": "entry",
     "--sl": "sl", "--stop": "sl",
-    "--widen": "widen", "-w": "widen",
     "--rr": "rr", "--risk-reward": "rr",
     "--risk": "risk",
     "--account": "account", "--acct": "account",
 }
 _BROADCAST_FLAGS = ("--all", "-all", "--broadcast", "-a")
 
+# Widen is no longer an option: |entry - original SL| <= 3.5 widens the
+# stop 10 pips (risk.should_widen). Old syntax gets this hint instead of
+# a confusing numeric error.
+AUTO_WIDEN_HINT = ("widen is now automatic: the stop widens 10 pips when "
+                   "|entry - SL| <= 3.5, so there is no y/n argument")
+
 
 def parse_trade(text: str, is_market: bool) -> TradeArgs:
-    """/m <sl> <widen> <rr> <risk%> <account> [--smart-sl <price> <tf>] [--all]
-       /p <entry> <sl> <widen> <rr> <risk%> <account> [--smart-sl <price> <tf>] [--cancel <price>] [--all]
+    """/m <sl> <rr> <risk%> <account> [--smart-sl <price> <tf>] [--all]
+       /p <entry> <sl> <rr> <risk%> <account> [--smart-sl <price> <tf>] [--cancel <price>] [--all]
     Named-flag mode (first option starts with '-'): any /m or /p parameter
     by name, e.g.
-       /p --entry 2450 --sl 2455 --widen n --rr 3 --risk 1 --account 5k
+       /p --entry 2450 --sl 2455 --rr 3 --risk 1 --account 5k
          [--smart-sl <price> <tf>] [--cancel <price>] [--all]
+    Widen is AUTOMATIC: the stop widens 10 pips when |entry - SL| <= 3.5;
+    there is no y/n argument (--widen explains and rejects).
     --smart-sl <price> <tf> arms a SOFT candle-close stop (see /m docs).
     --cancel <price> (pending orders only) sets a CANCEL CONDITION: if
     price touches <price> before the order fills, the order is cancelled.
@@ -97,7 +103,7 @@ def parse_trade(text: str, is_market: bool) -> TradeArgs:
     tokens = kept
     if not tokens:
         raise ParseError(
-            "expected %s arguments" % ("6" if is_market else "7"))
+            "expected %s arguments" % ("4" if is_market else "5"))
     if tokens[0].startswith("-"):
         return _parse_trade_flags(tokens, is_market, broadcast)
     return _parse_trade_positional(tokens, is_market, broadcast)
@@ -105,20 +111,26 @@ def parse_trade(text: str, is_market: bool) -> TradeArgs:
 
 def _parse_trade_positional(tokens, is_market: bool,
                             broadcast: bool) -> TradeArgs:
-    base = 5 if is_market else 6
+    base = 4 if is_market else 5
     if len(tokens) < base:
         raise ParseError(
             "expected %d arguments (or %d with --smart-sl <price> <tf>), "
             "got %d" % (base, base + 3, len(tokens)))
+    if len(tokens) == base + 1:
+        # Old-syntax sniff: the dropped widen slot sitting between SL and
+        # RR as a bare y/n. Options (--smart-sl etc.) never land there.
+        widen_slot = tokens[1 if is_market else 2].lower()
+        if widen_slot in ("y", "n"):
+            raise ParseError(AUTO_WIDEN_HINT)
     try:
         if is_market:
             entry = None
-            sl_raw, widen_raw, rr_raw, risk_raw, account = (
-                tokens[0], tokens[1], tokens[2], tokens[3], tokens[4])
+            sl_raw, rr_raw, risk_raw, account = (
+                tokens[0], tokens[1], tokens[2], tokens[3])
         else:
             entry = float(tokens[0])
-            sl_raw, widen_raw, rr_raw, risk_raw, account = (
-                tokens[1], tokens[2], tokens[3], tokens[4], tokens[5])
+            sl_raw, rr_raw, risk_raw, account = (
+                tokens[1], tokens[2], tokens[3], tokens[4])
     except ValueError:
         raise ParseError("numeric argument is not a number")
 
@@ -156,7 +168,7 @@ def _parse_trade_positional(tokens, is_market: bool,
         else:
             raise ParseError("unexpected argument '%s'" % rest[i])
     return _finalize_trade_args(
-        entry=entry, sl_raw=sl_raw, widen_raw=widen_raw, rr_raw=rr_raw,
+        entry=entry, sl_raw=sl_raw, rr_raw=rr_raw,
         risk_raw=risk_raw, account=account, smart_sl=smart_sl,
         smart_sl_tf=smart_sl_tf, cancel_price=cancel_price,
         broadcast=broadcast, is_market=is_market)
@@ -172,6 +184,8 @@ def _parse_trade_flags(tokens, is_market: bool,
     while i < len(tokens):
         tok = tokens[i]
         low = tok.lower()
+        if low in ("--widen", "-w"):
+            raise ParseError(AUTO_WIDEN_HINT)
         if low in ("--smart-sl", "-ss", "--smartsl"):
             if i + 2 >= len(tokens):
                 raise ParseError(
@@ -222,15 +236,14 @@ def _parse_trade_flags(tokens, is_market: bool,
                if val is None]
     if missing:
         raise ParseError("missing option(s): %s" % ", ".join(missing))
-    widen_raw = vals.get("widen", "n")
     return _finalize_trade_args(
-        entry=entry, sl_raw=sl_raw, widen_raw=widen_raw, rr_raw=rr_raw,
+        entry=entry, sl_raw=sl_raw, rr_raw=rr_raw,
         risk_raw=risk_raw, account=account, smart_sl=smart_sl,
         smart_sl_tf=smart_sl_tf, cancel_price=cancel_price,
         broadcast=broadcast, is_market=is_market)
 
 
-def _finalize_trade_args(entry, sl_raw, widen_raw, rr_raw, risk_raw,
+def _finalize_trade_args(entry, sl_raw, rr_raw, risk_raw,
                          account, smart_sl, smart_sl_tf, cancel_price,
                          broadcast, is_market: bool) -> TradeArgs:
     try:
@@ -238,8 +251,6 @@ def _finalize_trade_args(entry, sl_raw, widen_raw, rr_raw, risk_raw,
         rr = float(rr_raw)
     except (TypeError, ValueError):
         raise ParseError("numeric argument is not a number")
-    if widen_raw.lower() not in ("y", "n"):
-        raise ParseError("widen must be y or n")
     if rr <= 0:
         raise ParseError("rr and risk%% must be positive")
     if is_market and cancel_price is not None:
@@ -263,7 +274,7 @@ def _finalize_trade_args(entry, sl_raw, widen_raw, rr_raw, risk_raw,
         if risk_pct <= 0:
             raise ParseError("rr and risk%% must be positive")
 
-    return TradeArgs(entry=entry, sl=sl, widen=widen_raw.lower() == "y",
+    return TradeArgs(entry=entry, sl=sl,
                      rr=rr, risk_pct=risk_pct, account=account,
                      risk_usd=risk_usd, smart_sl=smart_sl,
                      smart_sl_tf=smart_sl_tf, cancel_price=cancel_price,

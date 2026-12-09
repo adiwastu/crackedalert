@@ -199,9 +199,14 @@ class TradingService:
                 fill_side = risk.BUY if args.sl < args.entry else risk.SELL
                 fill_price = args.entry + spread if fill_side == risk.BUY \
                     else args.entry - spread
-            sl_bound = args.sl - (risk.WIDEN_AMOUNT if args.widen else 0) \
-                if fill_side == risk.BUY else \
-                args.sl + (risk.WIDEN_AMOUNT if args.widen else 0)
+            # The widen decision mirrors risk._build exactly: it compares
+            # the ENTRY reference (market: fill side; pending: raw entry)
+            # with the original SL.
+            widen = risk.should_widen(
+                fill_price if is_market else args.entry, args.sl)
+            shift = risk.WIDEN_AMOUNT if widen else 0
+            sl_bound = args.sl - shift if fill_side == risk.BUY \
+                else args.sl + shift
             lo = min(fill_price, sl_bound)
             hi = max(fill_price, sl_bound)
             if not (lo < smart_sl < hi):
@@ -211,12 +216,12 @@ class TradingService:
                     % (smart_sl, fill_price, sl_bound))
         if is_market:
             plan = risk.plan_market(
-                quote.bid, quote.ask, args.sl, args.widen, args.rr,
+                quote.bid, quote.ask, args.sl, args.rr,
                 args.risk_pct, balance, usd_per_point_per_lot=usd_per_point,
                 risk_usd=risk_usd, smart_sl=smart_sl)
         else:
             plan = risk.plan_pending(
-                quote.bid, quote.ask, args.entry, args.sl, args.widen,
+                quote.bid, quote.ask, args.entry, args.sl,
                 args.rr, args.risk_pct, balance,
                 usd_per_point_per_lot=usd_per_point, risk_usd=risk_usd,
                 smart_sl=smart_sl)

@@ -115,12 +115,17 @@ def cancel_usage() -> str:
 def trade_usage(is_market: bool) -> str:
     if is_market:
         return usage("/m",
-                     "[sl] [widen:y/n] [rr] [risk%] [account] [--smart-sl <price> <tf>] [--all]",
-                     "/m 2440.00 y 2 0.5 10k --smart-sl 2435 M15 --all")
+                     "[sl] [rr] [risk%] [account] "
+                     "[--smart-sl <price> <tf>] [--all]\n"
+                     "widen is automatic: SL widens 10 pips when "
+                     "|entry - SL| &lt;= 3.5",
+                     "/m 2440.00 2 0.5 10k --smart-sl 2435 M15 --all")
     return usage("/p",
-                 "[entry] [sl] [widen:y/n] [rr] [risk%] [account] "
-                 "[--smart-sl <price> <tf>] [--cancel <price>] [--all]",
-                 "/p 2450.00 2455.00 n 3 1 5k --smart-sl 2452 H1 "
+                 "[entry] [sl] [rr] [risk%] [account] "
+                 "[--smart-sl <price> <tf>] [--cancel <price>] [--all]\n"
+                 "widen is automatic: SL widens 10 pips when "
+                 "|entry - SL| &lt;= 3.5",
+                 "/p 2450.00 2455.00 3 1 5k --smart-sl 2452 H1 "
                  "--cancel 2490 --all")
 
 
@@ -176,9 +181,9 @@ def candle_cancel_usage() -> str:
 def scheduled_usage() -> str:
     return usage("/later",
                  "--time <HH:MM> --band-low <price> --band-high <price> "
-                 "p <entry> <sl> <widen> <rr> <risk%> <account>",
+                 "p <entry> <sl> <rr> <risk%> <account>",
                  "/later --time 06:00 --band-low 4330 --band-high 4350 "
-                 "p 4336 4330 n 3 1 5k")
+                 "p 4336 4330 3 1 5k")
 
 
 def bias_usage() -> str:

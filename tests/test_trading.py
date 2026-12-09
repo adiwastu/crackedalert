@@ -211,27 +211,29 @@ class TradingServiceTests(unittest.TestCase):
             settings=make_settings())
 
     def test_market_happy_path(self):
-        args = TradeArgs(entry=None, sl=2440.0, widen=True, rr=2,
+        # |2450 (ask) - 2440| = 10 > 3.5 -> the auto-widen rule leaves the
+        # stop alone: dist 10, tp 2470, lots 0.05.
+        args = TradeArgs(entry=None, sl=2440.0, rr=2,
                          risk_pct=0.5, account="demo")
         plan, symbol, result, lots = run(self.service.execute(args, True))
         self.assertEqual(result.order_id, 555)
         self.assertEqual(plan.direction, risk.BUY)
-        self.assertAlmostEqual(lots, 0.04)
+        self.assertAlmostEqual(lots, 0.05)
         sent = self.cli.orders[0]
-        self.assertEqual(sent["volume"], 400)
-        self.assertEqual(sent["stopLoss"], 2439.0)
-        self.assertEqual(sent["takeProfit"], 2472.0)
+        self.assertEqual(sent["volume"], 500)
+        self.assertEqual(sent["stopLoss"], 2440.0)
+        self.assertEqual(sent["takeProfit"], 2470.0)
 
     def test_live_account_works(self):
         # LIVE_TRADING_ENABLED is True after the Phase 5 cutover.
-        args = TradeArgs(entry=None, sl=2440.0, widen=False, rr=2,
+        args = TradeArgs(entry=None, sl=2440.0, rr=2,
                          risk_pct=0.5, account="5k")
         plan, symbol, result, lots = run(self.service.execute(args, True))
         self.assertEqual(result.order_id, 555)
         self.assertEqual(plan.direction, risk.BUY)
 
     def test_unknown_account(self):
-        args = TradeArgs(entry=None, sl=2440.0, widen=False, rr=2,
+        args = TradeArgs(entry=None, sl=2440.0, rr=2,
                          risk_pct=0.5, account="nope")
         with self.assertRaises(trading.TradeRejected) as cm:
             run(self.service.execute(args, True))
@@ -242,7 +244,7 @@ class TradingServiceTests(unittest.TestCase):
             clients={"demo": self.cli},
             markets={"demo": FakeMarket(None)},
             settings=make_settings())
-        args = TradeArgs(entry=None, sl=2440.0, widen=False, rr=2,
+        args = TradeArgs(entry=None, sl=2440.0, rr=2,
                          risk_pct=0.5, account="demo")
         with self.assertRaises(trading.TradeRejected) as cm:
             run(service.execute(args, True))
@@ -256,7 +258,7 @@ class TradingServiceTests(unittest.TestCase):
             clients={"demo": cli},
             markets={"demo": FakeMarket(self.quote)},
             settings=make_settings())
-        args = TradeArgs(entry=None, sl=2440.0, widen=False, rr=2,
+        args = TradeArgs(entry=None, sl=2440.0, rr=2,
                          risk_pct=0.5, account="demo")
         with self.assertRaises(trading.TradeRejected) as cm:
             run(service.execute(args, True))
@@ -272,7 +274,7 @@ class TradingServiceTests(unittest.TestCase):
             clients={"demo": cli},
             markets={"demo": FakeMarket(self.quote)},
             settings=make_settings())
-        args = TradeArgs(entry=None, sl=2440.0, widen=False, rr=2,
+        args = TradeArgs(entry=None, sl=2440.0, rr=2,
                          risk_pct=0.5, account="demo")
         with self.assertRaises(trading.TradeRejected) as cm:
             run(service.execute(args, True))
@@ -282,7 +284,7 @@ class TradingServiceTests(unittest.TestCase):
         self.assertEqual(cli.orders, [])    # no order placed
 
     def test_pending_places_spread_offset_price(self):
-        args = TradeArgs(entry=2400.0, sl=2395.0, widen=False, rr=3,
+        args = TradeArgs(entry=2400.0, sl=2395.0, rr=3,
                          risk_pct=1, account="demo")
         plan, symbol, result, lots = run(self.service.execute(args, False))
         sent = self.cli.orders[0]
@@ -294,7 +296,7 @@ class TradingServiceTests(unittest.TestCase):
     def test_market_smart_sl_keeps_original_broker_stop(self):
         # bid 2449.8 / ask 2450.0, SL 2440 -> fill 2450 (ask), smart 2445:
         # v2.0.32 soft stop -- broker SL stays at the original anchor.
-        args = TradeArgs(entry=None, sl=2440.0, widen=False, rr=2,
+        args = TradeArgs(entry=None, sl=2440.0, rr=2,
                          risk_pct=0.5, account="demo", smart_sl=2445.0)
         plan, symbol, result, lots = run(self.service.execute(args, True))
         sent = self.cli.orders[0]
@@ -305,7 +307,7 @@ class TradingServiceTests(unittest.TestCase):
 
     def test_market_smart_sl_out_of_range_rejected(self):
         # smart 2435 is BEYOND the original SL 2440 (outside the fill-SL band)
-        args = TradeArgs(entry=None, sl=2440.0, widen=False, rr=2,
+        args = TradeArgs(entry=None, sl=2440.0, rr=2,
                          risk_pct=0.5, account="demo", smart_sl=2435.0)
         with self.assertRaises(trading.TradeRejected) as cm:
             run(self.service.execute(args, True))
@@ -314,7 +316,7 @@ class TradingServiceTests(unittest.TestCase):
 
     def test_market_smart_sl_at_fill_rejected(self):
         # smart == fill (2450) gives zero smart distance -> not strictly between
-        args = TradeArgs(entry=None, sl=2440.0, widen=False, rr=2,
+        args = TradeArgs(entry=None, sl=2440.0, rr=2,
                          risk_pct=0.5, account="demo", smart_sl=2450.0)
         with self.assertRaises(trading.TradeRejected) as cm:
             run(self.service.execute(args, True))
@@ -324,7 +326,7 @@ class TradingServiceTests(unittest.TestCase):
         # v2.0.32: --smart-sl is a SOFT candle-close stop. The broker-side
         # stopLoss must stay at the ORIGINAL anchor, never the smart level;
         # the smart exposure is reported informationally.
-        args = TradeArgs(entry=2400.0, sl=2395.0, widen=False, rr=3,
+        args = TradeArgs(entry=2400.0, sl=2395.0, rr=3,
                          risk_pct=1, account="demo", smart_sl=2398.5)
         plan, symbol, result, lots = run(self.service.execute(args, False))
         sent = self.cli.orders[0]
@@ -339,7 +341,7 @@ class TradingServiceTests(unittest.TestCase):
         # is entry + spread (2400.2), so a smart SL at 2400.1 (above raw
         # entry, below the placement fill) must be accepted — validating
         # against raw entry alone would wrongly reject it.
-        args = TradeArgs(entry=2400.0, sl=2395.0, widen=False, rr=3,
+        args = TradeArgs(entry=2400.0, sl=2395.0, rr=3,
                          risk_pct=1, account="demo", smart_sl=2400.1)
         plan, symbol, result, lots = run(self.service.execute(args, False))
         sent = self.cli.orders[0]
@@ -347,7 +349,7 @@ class TradingServiceTests(unittest.TestCase):
 
     def test_market_smart_sl_dollar_mode_reports_dollars(self):
         # $50 risk (dollar mode) + soft stop at half distance -> $25 info.
-        args = TradeArgs(entry=None, sl=2440.0, widen=False, rr=2,
+        args = TradeArgs(entry=None, sl=2440.0, rr=2,
                          risk_pct=0.0, account="demo", risk_usd=50.0,
                          smart_sl=2445.0)
         plan, symbol, result, lots = run(self.service.execute(
@@ -356,7 +358,7 @@ class TradingServiceTests(unittest.TestCase):
         self.assertAlmostEqual(plan.smart_risk_usd, 25.0)
 
     def test_market_smart_sl_out_of_range_rejected(self):
-        args = TradeArgs(entry=None, sl=2440.0, widen=False, rr=2,
+        args = TradeArgs(entry=None, sl=2440.0, rr=2,
                          risk_pct=0.0, account="demo", risk_usd=50.0,
                          smart_sl=2435.0)
         with self.assertRaises(trading.TradeRejected) as cm:
@@ -364,7 +366,7 @@ class TradingServiceTests(unittest.TestCase):
         self.assertIn("smart SL", str(cm.exception))
 
     def test_dollar_risk_executes_exact_amount(self):
-        args = TradeArgs(entry=None, sl=2440.0, widen=False, rr=2,
+        args = TradeArgs(entry=None, sl=2440.0, rr=2,
                          risk_pct=0.0, account="demo", risk_usd=50.0)
         plan, symbol, result, lots = run(self.service.execute(
             args, True, risk_usd=args.risk_usd))
