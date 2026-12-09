@@ -161,6 +161,22 @@ class FrontendContractTest(unittest.TestCase):
         self.assertIn("'--risk'", self.ui)
         self.assertIn("'--account'", self.ui)
 
+    def test_setup_timeframe_drives_rr(self) -> None:
+        # v2.0.94: RR is derived from the Setup Timeframe (M1 -> 2,
+        # M5 -> 1.5); the picker only applies after a confirm, so the
+        # builders read the effective RR, never a raw S.rr state.
+        self.assertIn("M1 Setup", self.ui)
+        self.assertIn("M5 Setup", self.ui)
+        self.assertIn("function effRR", self.ui)
+        self.assertIn("Override the '+effRR()+' RR set by '+S.setupTf",
+                      self.ui)
+        self.assertIn("S.rrOverride=null", self.ui)
+        self.assertNotIn("String(S.rr)", self.ui)
+        # picker expanded: 1, 1.5, 2, 2.5, 3 (the old 4 is gone)
+        self.assertIn('<option>1.5</option>', self.ui)
+        self.assertIn('<option>2.5</option>', self.ui)
+        self.assertNotIn('<option>4</option>', self.ui)
+
     def test_alert_builders_emit_named_flags(self) -> None:
         self.assertIn("'/alert --price '", self.ui)
         self.assertIn("' --notes '+notes", self.ui)
@@ -219,7 +235,7 @@ class FrontendContractTest(unittest.TestCase):
                       self.ui)
         self.assertNotIn("'--widen',S.widen", self.ui)
         self.assertNotIn("S.widen", self.ui)
-        self.assertIn("'--rr',String(S.rr)", self.ui)
+        self.assertIn("'--rr',String(effRR())", self.ui)
         self.assertIn("'--risk',String(S.risk)", self.ui)
         self.assertIn("'--account',S.acct", self.ui)
         self.assertIn("base.push('--cancel',cc)", self.ui)
