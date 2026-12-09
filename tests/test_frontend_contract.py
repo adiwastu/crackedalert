@@ -177,6 +177,17 @@ class FrontendContractTest(unittest.TestCase):
         self.assertIn('<option>2.5</option>', self.ui)
         self.assertNotIn('<option>4</option>', self.ui)
 
+    def test_widen_banner_always_present(self) -> None:
+        # v2.0.95: a persistent banner shows the widen verdict. Pending
+        # orders recompute live from the typed entry/SL; market orders
+        # state that the send-time fill decides.
+        self.assertIn('id="widen-banner"', self.ui)
+        self.assertIn("function widenBanner", self.ui)
+        self.assertIn("widenBanner();", self.ui)   # called from ordReadout
+        self.assertIn("WIDEN: YES", self.ui)
+        self.assertIn("WIDEN: NO", self.ui)
+        self.assertIn("judged at send time", self.ui)
+
     def test_alert_builders_emit_named_flags(self) -> None:
         self.assertIn("'/alert --price '", self.ui)
         self.assertIn("' --notes '+notes", self.ui)

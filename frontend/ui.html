@@ -24,6 +24,10 @@ button:focus-visible{outline:3px solid #ffdd00;outline-offset:-2px}
 .mini{display:inline-block;width:auto;padding:6px 10px;font-size:13px;font-weight:700;border-radius:4px;flex:none}
 .muted{color:#666;font-size:12px}
 .hint{font-size:13px;color:#666;margin-top:6px}
+.widen-banner{font-size:13px;font-weight:700;margin-top:8px;padding:8px;border:1px solid;border-radius:4px}
+.widen-banner.yes{background:#e6f4ea;border-color:#00703c;color:#00703c}
+.widen-banner.no{background:#fdecea;border-color:#c5221f;color:#c5221f}
+.widen-banner.mid{background:#f4f4f4;border-color:#ddd;color:#666;font-weight:400}
 .acct{font-weight:700;font-size:13px;margin:12px 0 2px}
 .orow{display:flex;gap:6px;align-items:center;margin-top:8px}
 .orow .cmd{flex:1;margin:0}
@@ -99,6 +103,35 @@ function ordCmd(){
   if(ss)base.push('--smart-sl',ss,$('smart-tf').value);
   return base.join(' ');
 }
+// Persistent widen verdict: the auto rule is |entry - SL| <= 3.5, so the
+// banner recomputes on every trade-card input. Pending orders can be
+// judged live from the typed numbers; a market order is judged against
+// the live fill at send time, which the page cannot know -- say so.
+function widenBanner(){
+  const el=$('widen-banner'), sl=parseFloat($('sl').value);
+  if(S.orderType==='pending'){
+    const entry=parseFloat($('inp-entry').value);
+    if(!isNaN(sl)&&!isNaN(entry)){
+      const d=Math.abs(entry-sl);
+      if(d<=3.5){
+        el.className='widen-banner yes';
+        el.textContent='WIDEN: YES \u2014 |'+entry.toFixed(2)+' \u2212 '
+          +sl.toFixed(2)+'| = '+d.toFixed(2)+' \u2264 3.5 (stop moves 10 pips)';
+      }else{
+        el.className='widen-banner no';
+        el.textContent='WIDEN: NO \u2014 |'+entry.toFixed(2)+' \u2212 '
+          +sl.toFixed(2)+'| = '+d.toFixed(2)+' > 3.5 (stop as typed)';
+      }
+      return;
+    }
+    el.className='widen-banner mid';
+    el.textContent='WIDEN: type Entry and SL \u2014 rule |entry \u2212 SL| \u2264 3.5';
+    return;
+  }
+  el.className='widen-banner mid';
+  el.textContent='WIDEN: market order \u2014 judged at send time from the '
+    +'live fill (|fill \u2212 SL| \u2264 3.5)';
+}
 function ordReadout(){
   const sl=parseFloat($('sl').value), entry=parseFloat($('inp-entry').value);
   const ss=parseFloat($('smart-sl').value);
@@ -120,6 +153,7 @@ function ordReadout(){
   }
   ro.textContent=txt;
   $('trade-cmd').textContent=ordCmd()??'';
+  widenBanner();
 }
 </script>
 
@@ -196,6 +230,7 @@ function refresh(){ $('palrt-cmd').textContent=priceCmd()??''; $('calrt-cmd').te
     <div><label>Original SL</label><input id="sl" type="number" step="0.01" placeholder="2395.00" oninput="ordReadout()"></div>
     <div class="row"><div><label>Smart SL (optional)</label><input id="smart-sl" type="number" step="0.01" placeholder="2398.50" oninput="ordReadout()"></div><div><label>Candle TF</label><select id="smart-tf" onchange="ordReadout()"><option>M1</option><option selected>M5</option><option>M15</option><option>M30</option><option>H1</option></select></div></div>
   </div>
+  <div id="widen-banner" class="widen-banner mid"></div>
   <div class="cmd" id="trade-cmd"></div>
   <div class="readout" id="trade-readout"></div>
   <button onclick="copy(ordCmd(),$('trade-cmd'))">Copy</button>
@@ -340,6 +375,7 @@ if(hasToken())loadOrders();
 
 <script>
 rrSync();
+widenBanner();
 ordReadout();
 laterReadout();
 refresh();
