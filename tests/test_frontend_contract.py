@@ -188,9 +188,10 @@ class FrontendContractTest(unittest.TestCase):
                          self.ui)
 
     def test_all_inputs_stacked_with_clear_buttons(self) -> None:
-        # v2.0.97: every input component is one-per-line (no multi-control
-        # rows left), and each card's Copy sits next to a Clear button
-        # that resets the card's typed inputs.
+        # v2.0.97/98: every input component is one-per-line, and EACH
+        # input has its own mini clear button beside it (inside a .frow
+        # row) that resets the field to its fresh default. The card-level
+        # Clear buttons from 2.0.97 are gone.
         for input_id in ("inp-entry", "cancel-price", "sl", "smart-sl",
                          "smart-tf", "la-time", "la-low", "la-high",
                          "la-entry", "la-sl", "la-smart", "la-tf",
@@ -201,11 +202,19 @@ class FrontendContractTest(unittest.TestCase):
                          self.ui)
         self.assertNotIn('<div class="row"><div><label>Time (your clock)',
                          self.ui)
+        # one mini clear per input field (selects are choices, no clear)
+        self.assertEqual(self.ui.count('class="mini clear"'), 18)
+        self.assertIn("function clearField", self.ui)
+        for fid in ("sl", "inp-entry", "la-time", "cc-sym", "oc-id"):
+            self.assertIn(f"onclick=\"clearField('{fid}')\"", self.ui)
+        # defaults survive a clear via data-def
+        self.assertIn('data-def="06:00"', self.ui)
+        self.assertIn('data-def="XAUUSD"', self.ui)
+        # the 2.0.97 card-level clears are gone
         for fn in ("clearTrade", "clearLater", "clearPriceAlert",
                    "clearCandleAlert", "clearOcancel"):
-            self.assertIn(f'onclick="{fn}()"', self.ui)
-            self.assertIn(f"function {fn}", self.ui)
-        self.assertEqual(self.ui.count('class="clear"'), 5)
+            self.assertNotIn(fn, self.ui)
+        self.assertNotIn('class="clear" onclick', self.ui)
 
     def test_widen_banner_always_present(self) -> None:
         # v2.0.95: a persistent banner shows the widen verdict. Pending
