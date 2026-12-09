@@ -187,6 +187,26 @@ class FrontendContractTest(unittest.TestCase):
         self.assertNotIn('<div class="row">\n    <div><label>Account</label>',
                          self.ui)
 
+    def test_all_inputs_stacked_with_clear_buttons(self) -> None:
+        # v2.0.97: every input component is one-per-line (no multi-control
+        # rows left), and each card's Copy sits next to a Clear button
+        # that resets the card's typed inputs.
+        for input_id in ("inp-entry", "cancel-price", "sl", "smart-sl",
+                         "smart-tf", "la-time", "la-low", "la-high",
+                         "la-entry", "la-sl", "la-smart", "la-tf",
+                         "la-cancel", "a-price", "a-notes", "cc-tf",
+                         "cc-dir", "cc-sym", "oc-id", "oc-price"):
+            self.assertIn(f'id="{input_id}"', self.ui)
+        self.assertNotIn('<div class="row"><div><label>Entry</label>',
+                         self.ui)
+        self.assertNotIn('<div class="row"><div><label>Time (your clock)',
+                         self.ui)
+        for fn in ("clearTrade", "clearLater", "clearPriceAlert",
+                   "clearCandleAlert", "clearOcancel"):
+            self.assertIn(f'onclick="{fn}()"', self.ui)
+            self.assertIn(f"function {fn}", self.ui)
+        self.assertEqual(self.ui.count('class="clear"'), 5)
+
     def test_widen_banner_always_present(self) -> None:
         # v2.0.95: a persistent banner shows the widen verdict. Pending
         # orders recompute live from the typed entry/SL; market orders

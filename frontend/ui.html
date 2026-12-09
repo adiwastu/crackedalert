@@ -28,6 +28,10 @@ button:focus-visible{outline:3px solid #ffdd00;outline-offset:-2px}
 .widen-banner.yes{background:#e6f4ea;border-color:#00703c;color:#00703c}
 .widen-banner.no{background:#fdecea;border-color:#c5221f;color:#c5221f}
 .widen-banner.mid{background:#f4f4f4;border-color:#ddd;color:#666;font-weight:400}
+/* Clear buttons sit next to Copy: quiet outline style in every card accent */
+button.clear{background:#fff;color:#111;border:1px solid #999}
+#card-later button.clear{color:#0b7285;border-color:#0b7285}
+#card-alert button.clear{color:#1e4bd2;border-color:#1e4bd2}
 .acct{font-weight:700;font-size:13px;margin:12px 0 2px}
 .orow{display:flex;gap:6px;align-items:center;margin-top:8px}
 .orow .cmd{flex:1;margin:0}
@@ -35,7 +39,7 @@ button:focus-visible{outline:3px solid #ffdd00;outline-offset:-2px}
 #card-alert .seg{border-color:#1e4bd2}
 #card-alert .seg button{background:#fff;color:#1e4bd2;border-right-color:#1e4bd2}
 #card-alert .seg button.active{background:#1e4bd2;color:#fff}
-#card-alert #form-price>button,#card-alert #form-candle>button,#card-alert #form-ocancel>button{background:#1e4bd2}
+#card-alert .row>button.copy{background:#1e4bd2}
 /* Card 3 (working orders): purple accent buttons */
 #card-orders button{background:#7b2ff7}
 /* Card 4 (scheduled pending order): teal accent buttons */
@@ -103,6 +107,27 @@ function ordCmd(){
   if(ss)base.push('--smart-sl',ss,$('smart-tf').value);
   return base.join(' ');
 }
+// Clear buttons: reset the card's typed inputs to their fresh defaults.
+// Choices (account, risk %, RR, setup and candle TFs, direction) stay.
+function clearTrade(){
+  $('sl').value='';$('inp-entry').value='';$('cancel-price').value='';
+  $('smart-sl').value='';ordReadout();
+}
+function clearLater(){
+  $('la-time').value='06:00';$('la-low').value='';$('la-high').value='';
+  $('la-entry').value='';$('la-sl').value='';$('la-smart').value='';
+  $('la-cancel').value='';laterReadout();
+}
+function clearPriceAlert(){
+  $('a-price').value='';$('a-notes').value='';refresh();
+}
+function clearCandleAlert(){
+  $('cc-price').value='';$('cc-note').value='';$('cc-sym').value='XAUUSD';refresh();
+}
+function clearOcancel(){
+  $('oc-id').value='';$('oc-price').value='';refresh();
+}
+
 // Persistent widen verdict: the auto rule is |entry - SL| <= 3.5, so the
 // banner recomputes on every trade-card input. Pending orders can be
 // judged live from the typed numbers; a market order is judged against
@@ -221,40 +246,34 @@ function refresh(){ $('palrt-cmd').textContent=priceCmd()??''; $('calrt-cmd').te
   <div><label>Risk %</label><select onchange="S.risk=parseFloat(this.value);ordReadout();laterReadout();"><option>0.25</option><option selected>0.5</option><option>0.75</option><option>1</option><option>1.5</option><option>2</option></select></div>
   <div><label>Setup Timeframe</label><select id="setup-tf" onchange="setupChanged(this)"><option value="M1" selected>M1 Setup</option><option value="M5">M5 Setup</option></select></div>
   <div><label>RR</label><select id="rr" onchange="rrChanged(this)"><option>1</option><option>1.5</option><option selected>2</option><option>2.5</option><option>3</option></select></div>
-  <div class="row" id="entry-fld" style="display:none">
+  <div id="entry-fld" style="display:none">
     <div><label>Entry</label><input id="inp-entry" type="number" step="0.01" placeholder="2400.00" oninput="ordReadout()"></div>
     <div><label>Cancel if hits (optional)</label><input id="cancel-price" type="number" step="0.01" placeholder="e.g. 2490.00" oninput="ordReadout()"></div>
   </div>
-  <div class="row">
-    <div><label>Original SL</label><input id="sl" type="number" step="0.01" placeholder="2395.00" oninput="ordReadout()"></div>
-    <div class="row"><div><label>Smart SL (optional)</label><input id="smart-sl" type="number" step="0.01" placeholder="2398.50" oninput="ordReadout()"></div><div><label>Candle TF</label><select id="smart-tf" onchange="ordReadout()"><option>M1</option><option selected>M5</option><option>M15</option><option>M30</option><option>H1</option></select></div></div>
-  </div>
+  <div><label>Original SL</label><input id="sl" type="number" step="0.01" placeholder="2395.00" oninput="ordReadout()"></div>
+  <div><label>Smart SL (optional)</label><input id="smart-sl" type="number" step="0.01" placeholder="2398.50" oninput="ordReadout()"></div>
+  <div><label>Candle TF</label><select id="smart-tf" onchange="ordReadout()"><option>M1</option><option selected>M5</option><option>M15</option><option>M30</option><option>H1</option></select></div>
   <div id="widen-banner" class="widen-banner mid"></div>
   <div class="cmd" id="trade-cmd"></div>
   <div class="readout" id="trade-readout"></div>
-  <button onclick="copy(ordCmd(),$('trade-cmd'))">Copy</button>
+  <div class="row"><button onclick="copy(ordCmd(),$('trade-cmd'))">Copy</button><button class="clear" onclick="clearTrade()">Clear</button></div>
 </section>
 
 <section id="card-later">
   <b>Scheduled pending order</b> <span class="muted">/later</span>
   <div class="hint">One shot: at the set time, if price is inside the band, the bot places this pending order and tells you; outside, it tells you it skipped. Cancel any time with <code>/later off</code>.</div>
-  <div class="row">
-    <div><label>Time (your clock)</label><input id="la-time" type="time" value="06:00" onchange="laterReadout()"></div>
-    <div><label>Band low</label><input id="la-low" type="number" step="0.01" placeholder="e.g. 4330.00" oninput="laterReadout()"></div>
-    <div><label>Band high</label><input id="la-high" type="number" step="0.01" placeholder="e.g. 4350.00" oninput="laterReadout()"></div>
-  </div>
-  <div class="row">
-    <div><label>Entry</label><input id="la-entry" type="number" step="0.01" placeholder="4336.00" oninput="laterReadout()"></div>
-    <div><label>Original SL</label><input id="la-sl" type="number" step="0.01" placeholder="4330.00" oninput="laterReadout()"></div>
-  </div>
-  <div class="row">
-    <div class="row"><div><label>Smart SL (optional)</label><input id="la-smart" type="number" step="0.01" placeholder="4333.50" oninput="laterReadout()"></div><div><label>Candle TF</label><select id="la-tf" onchange="laterReadout()"><option>M1</option><option selected>M5</option><option>M15</option><option>M30</option><option>H1</option></select></div></div>
-    <div><label>Cancel if hits (optional)</label><input id="la-cancel" type="number" step="0.01" placeholder="e.g. 4360.00" oninput="laterReadout()"></div>
-  </div>
+  <div><label>Time (your clock)</label><input id="la-time" type="time" value="06:00" onchange="laterReadout()"></div>
+  <div><label>Band low</label><input id="la-low" type="number" step="0.01" placeholder="e.g. 4330.00" oninput="laterReadout()"></div>
+  <div><label>Band high</label><input id="la-high" type="number" step="0.01" placeholder="e.g. 4350.00" oninput="laterReadout()"></div>
+  <div><label>Entry</label><input id="la-entry" type="number" step="0.01" placeholder="4336.00" oninput="laterReadout()"></div>
+  <div><label>Original SL</label><input id="la-sl" type="number" step="0.01" placeholder="4330.00" oninput="laterReadout()"></div>
+  <div><label>Smart SL (optional)</label><input id="la-smart" type="number" step="0.01" placeholder="4333.50" oninput="laterReadout()"></div>
+  <div><label>Candle TF</label><select id="la-tf" onchange="laterReadout()"><option>M1</option><option selected>M5</option><option>M15</option><option>M30</option><option>H1</option></select></div>
+  <div><label>Cancel if hits (optional)</label><input id="la-cancel" type="number" step="0.01" placeholder="e.g. 4360.00" oninput="laterReadout()"></div>
   <div class="hint">Account, Risk % and RR follow the Trade card settings above.</div>
   <div class="cmd" id="later-cmd"></div>
   <div class="readout" id="later-readout"></div>
-  <button onclick="copy(laterCmd(),$('later-cmd'))">Copy</button>
+  <div class="row"><button onclick="copy(laterCmd(),$('later-cmd'))">Copy</button><button class="clear" onclick="clearLater()">Clear</button></div>
 </section>
 
 <section id="card-alert">
@@ -264,31 +283,28 @@ function refresh(){ $('palrt-cmd').textContent=priceCmd()??''; $('calrt-cmd').te
     <button id="oc-btn" onclick="seg(this,function(){$('form-price').style.display='none';$('form-candle').style.display='none';$('form-ocancel').style.display='';});">Cancel cond.</button>
   </div>
   <div id="form-price">
-    <div class="row"><div><label>Price</label><input id="a-price" type="number" step="0.01" placeholder="2450.00" oninput="refresh()"></div><div><label>Notes</label><input id="a-notes" list="note-presets" placeholder="ChoCh, BoS, LTF ChoCh, LTF BoS or type your own" oninput="refresh()"></div></div>
+    <div><label>Price</label><input id="a-price" type="number" step="0.01" placeholder="2450.00" oninput="refresh()"></div>
+    <div><label>Notes</label><input id="a-notes" list="note-presets" placeholder="ChoCh, BoS, LTF ChoCh, LTF BoS or type your own" oninput="refresh()"></div>
     <div class="inline"><input id="pa-all" type="checkbox" onchange="S.priceBroadcast=this.checked;refresh()"><label for="pa-all">Alert all subscribers (--all)</label></div>
     <div class="cmd" id="palrt-cmd"></div>
-    <button onclick="copy(priceCmd(),$('palrt-cmd'))">Copy</button>
+    <div class="row"><button class="copy" onclick="copy(priceCmd(),$('palrt-cmd'))">Copy</button><button class="clear" onclick="clearPriceAlert()">Clear</button></div>
   </div>
   <div id="form-candle" style="display:none">
-    <div class="row">
-      <div><label>TF</label><select id="cc-tf" onchange="refresh()"><option>M1</option><option selected>M5</option><option>M15</option><option>M30</option><option>H1</option><option>H4</option><option>D1</option></select></div>
-      <div><label>Dir</label><select id="cc-dir" onchange="refresh()"><option value="above">Above</option><option value="below">Below</option></select></div>
-      <div><label>Symbol</label><input id="cc-sym" type="text" value="XAUUSD" oninput="refresh()"></div>
-    </div>
+    <div><label>TF</label><select id="cc-tf" onchange="refresh()"><option>M1</option><option selected>M5</option><option>M15</option><option>M30</option><option>H1</option><option>H4</option><option>D1</option></select></div>
+    <div><label>Dir</label><select id="cc-dir" onchange="refresh()"><option value="above">Above</option><option value="below">Below</option></select></div>
+    <div><label>Symbol</label><input id="cc-sym" type="text" value="XAUUSD" oninput="refresh()"></div>
     <label>Price</label><input id="cc-price" type="number" step="0.01" placeholder="2450.00" oninput="refresh()">
     <label>Notes</label><input id="cc-note" list="note-presets" placeholder="ChoCh, BoS, LTF ChoCh, LTF BoS or type your own" oninput="refresh()">
     <div class="inline"><input id="ca-all" type="checkbox" onchange="S.candleBroadcast=this.checked;refresh()"><label for="ca-all">Alert all subscribers (--all)</label></div>
     <div class="cmd" id="calrt-cmd"></div>
-    <button onclick="copy(candleCmd(),$('calrt-cmd'))">Copy</button>
+    <div class="row"><button class="copy" onclick="copy(candleCmd(),$('calrt-cmd'))">Copy</button><button class="clear" onclick="clearCandleAlert()">Clear</button></div>
   </div>
   <div id="form-ocancel" style="display:none">
-    <div class="row">
-      <div><label>Order id</label><input id="oc-id" type="text" inputmode="numeric" placeholder="4467051" oninput="refresh()"></div>
-      <div><label>Cancel price</label><input id="oc-price" type="number" step="0.01" placeholder="2490.00" oninput="refresh()"></div>
-    </div>
+    <div><label>Order id</label><input id="oc-id" type="text" inputmode="numeric" placeholder="4467051" oninput="refresh()"></div>
+    <div><label>Cancel price</label><input id="oc-price" type="number" step="0.01" placeholder="2490.00" oninput="refresh()"></div>
     <div class="hint">Set or amend the cancel condition on an existing unfilled order: if price touches the level before the order fills, the bot cancels it. Re-running on the same id replaces the previous level. Grab ids from the Working orders panel below.</div>
     <div class="cmd" id="ocancel-cmd"></div>
-    <button onclick="copy(ocancelCmd(),$('ocancel-cmd'))">Copy</button>
+    <div class="row"><button class="copy" onclick="copy(ocancelCmd(),$('ocancel-cmd'))">Copy</button><button class="clear" onclick="clearOcancel()">Clear</button></div>
   </div>
 </section>
 
