@@ -210,6 +210,13 @@ class FrontendContractTest(unittest.TestCase):
         # defaults survive a clear via data-def
         self.assertIn('data-def="06:00"', self.ui)
         self.assertIn('data-def="XAUUSD"', self.ui)
+        # every card accent must restate background:#fff on its clear
+        # buttons -- #card-later button otherwise repaints them teal-
+        # on-teal and hides the label (2.0.99 regression).
+        self.assertIn("#card-later button.clear{background:#fff",
+                      self.ui)
+        self.assertIn("#card-alert button.clear{background:#fff",
+                      self.ui)
         # the 2.0.97 card-level clears are gone
         for fn in ("clearTrade", "clearLater", "clearPriceAlert",
                    "clearCandleAlert", "clearOcancel"):

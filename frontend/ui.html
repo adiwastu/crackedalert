@@ -32,8 +32,10 @@ button:focus-visible{outline:3px solid #ffdd00;outline-offset:-2px}
 .frow{display:flex;gap:6px;align-items:center}
 .frow input{flex:1;min-width:0}
 button.clear{background:#fff;color:#111;border:1px solid #999}
-#card-later button.clear{color:#0b7285;border-color:#0b7285}
-#card-alert button.clear{color:#1e4bd2;border-color:#1e4bd2}
+/* background must be restated here: #card-later button (line below the
+   card styles) otherwise re-paints clears teal-on-teal, hiding the label */
+#card-later button.clear{background:#fff;color:#0b7285;border-color:#0b7285}
+#card-alert button.clear{background:#fff;color:#1e4bd2;border-color:#1e4bd2}
 .acct{font-weight:700;font-size:13px;margin:12px 0 2px}
 .orow{display:flex;gap:6px;align-items:center;margin-top:8px}
 .orow .cmd{flex:1;margin:0}
