@@ -177,6 +177,16 @@ class FrontendContractTest(unittest.TestCase):
         self.assertIn('<option>2.5</option>', self.ui)
         self.assertNotIn('<option>4</option>', self.ui)
 
+    def test_settings_stack_one_choice_per_line(self) -> None:
+        # v2.0.96: the Account/Risk/Setup/RR selects are no longer squeezed
+        # into one flex row -- each choice is a full-width stacked control.
+        self.assertIn('\n  <div><label>Account</label>', self.ui)
+        self.assertIn('\n  <div><label>Risk %</label>', self.ui)
+        self.assertIn('\n  <div><label>Setup Timeframe</label>', self.ui)
+        self.assertIn('\n  <div><label>RR</label>', self.ui)
+        self.assertNotIn('<div class="row">\n    <div><label>Account</label>',
+                         self.ui)
+
     def test_widen_banner_always_present(self) -> None:
         # v2.0.95: a persistent banner shows the widen verdict. Pending
         # orders recompute live from the typed entry/SL; market orders

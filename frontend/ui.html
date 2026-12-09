@@ -216,12 +216,11 @@ function refresh(){ $('palrt-cmd').textContent=priceCmd()??''; $('calrt-cmd').te
     <button class="active" onclick="seg(this,function(){S.orderType='market';$('entry-fld').style.display='none';ordReadout();});">Market</button>
     <button onclick="seg(this,function(){S.orderType='pending';$('entry-fld').style.display='';ordReadout();});">Pending</button>
   </div>
-  <div class="row">
-    <div><label>Account</label><select onchange="S.acct=this.value;ordReadout();laterReadout();"><option value="live100k">live100k</option><option value="demo">demo</option></select></div>
-    <div><label>Risk %</label><select onchange="S.risk=parseFloat(this.value);ordReadout();laterReadout();"><option>0.25</option><option selected>0.5</option><option>0.75</option><option>1</option><option>1.5</option><option>2</option></select></div>
-    <div><label>Setup Timeframe</label><select id="setup-tf" onchange="setupChanged(this)"><option value="M1" selected>M1 Setup</option><option value="M5">M5 Setup</option></select></div>
-    <div><label>RR</label><select id="rr" onchange="rrChanged(this)"><option>1</option><option>1.5</option><option selected>2</option><option>2.5</option><option>3</option></select></div>
-  </div>
+  <!-- one choice per line: full-width stacked selects -->
+  <div><label>Account</label><select onchange="S.acct=this.value;ordReadout();laterReadout();"><option value="live100k">live100k</option><option value="demo">demo</option></select></div>
+  <div><label>Risk %</label><select onchange="S.risk=parseFloat(this.value);ordReadout();laterReadout();"><option>0.25</option><option selected>0.5</option><option>0.75</option><option>1</option><option>1.5</option><option>2</option></select></div>
+  <div><label>Setup Timeframe</label><select id="setup-tf" onchange="setupChanged(this)"><option value="M1" selected>M1 Setup</option><option value="M5">M5 Setup</option></select></div>
+  <div><label>RR</label><select id="rr" onchange="rrChanged(this)"><option>1</option><option>1.5</option><option selected>2</option><option>2.5</option><option>3</option></select></div>
   <div class="row" id="entry-fld" style="display:none">
     <div><label>Entry</label><input id="inp-entry" type="number" step="0.01" placeholder="2400.00" oninput="ordReadout()"></div>
     <div><label>Cancel if hits (optional)</label><input id="cancel-price" type="number" step="0.01" placeholder="e.g. 2490.00" oninput="ordReadout()"></div>
