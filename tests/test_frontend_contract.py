@@ -217,14 +217,6 @@ class FrontendContractTest(unittest.TestCase):
                       self.ui)
         self.assertIn("#card-alert button.clear{background:#fff",
                       self.ui)
-        # 2.0.100: bigger label, and the orange underline is permanent
-        # and bold -- card accents must not clobber the bottom border.
-        self.assertIn("border-bottom:3px solid #ffdd00;font-size:15px",
-                      self.ui)
-        self.assertIn("border-color:#0b7285 #0b7285 #ffdd00 #0b7285",
-                      self.ui)
-        self.assertIn("border-color:#1e4bd2 #1e4bd2 #ffdd00 #1e4bd2",
-                      self.ui)
         # the 2.0.97 card-level clears are gone
         for fn in ("clearTrade", "clearLater", "clearPriceAlert",
                    "clearCandleAlert", "clearOcancel"):

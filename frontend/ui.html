@@ -31,14 +31,11 @@ button:focus-visible{outline:3px solid #ffdd00;outline-offset:-2px}
 /* Per-field clear: a mini button inside the field row (.frow) */
 .frow{display:flex;gap:6px;align-items:center}
 .frow input{flex:1;min-width:0}
-/* bigger label + always-present bold orange underline (the #ffdd00
-   focus color, permanently on instead of only while tapped) */
-button.clear{background:#fff;color:#111;border:1px solid #999;
-  border-bottom:3px solid #ffdd00;font-size:15px}
-#card-later button.clear{background:#fff;color:#0b7285;
-  border-color:#0b7285 #0b7285 #ffdd00 #0b7285}
-#card-alert button.clear{background:#fff;color:#1e4bd2;
-  border-color:#1e4bd2 #1e4bd2 #ffdd00 #1e4bd2}
+button.clear{background:#fff;color:#111;border:1px solid #999}
+/* background must be restated here: #card-later button (line below the
+   card styles) otherwise re-paints clears teal-on-teal, hiding the label */
+#card-later button.clear{background:#fff;color:#0b7285;border-color:#0b7285}
+#card-alert button.clear{background:#fff;color:#1e4bd2;border-color:#1e4bd2}
 .acct{font-weight:700;font-size:13px;margin:12px 0 2px}
 .orow{display:flex;gap:6px;align-items:center;margin-top:8px}
 .orow .cmd{flex:1;margin:0}
