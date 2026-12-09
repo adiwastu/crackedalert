@@ -31,6 +31,7 @@ button:focus-visible{outline:3px solid #ffdd00;outline-offset:-2px}
 /* Per-field clear: a mini button inside the field row (.frow) */
 .frow{display:flex;gap:6px;align-items:center}
 .frow input{flex:1;min-width:0}
+select:disabled{opacity:.45;background:#eee}
 button.clear{background:#fff;color:#111;border:1px solid #999}
 /* background must be restated here: #card-later button (line below the
    card styles) otherwise re-paints clears teal-on-teal, hiding the label */
@@ -170,6 +171,8 @@ function ordReadout(){
   }
   ro.textContent=txt;
   $('trade-cmd').textContent=ordCmd()??'';
+  // the Candle TF only matters with a smart SL: lock it until one exists
+  $('smart-tf').disabled=($('smart-sl').value==='');
   widenBanner();
 }
 </script>
@@ -205,6 +208,8 @@ function laterReadout(){
   }
   ro.textContent=txt;
   $('later-cmd').textContent=laterCmd()??'';
+  // same smart-SL lock as the trade card
+  $('la-tf').disabled=($('la-smart').value==='');
 }
 </script>
 
@@ -244,7 +249,7 @@ function refresh(){ $('palrt-cmd').textContent=priceCmd()??''; $('calrt-cmd').te
   </div>
   <div><label>Original SL</label><div class="frow"><input id="sl" type="number" step="0.01" placeholder="2395.00" oninput="ordReadout()"><button class="mini clear" onclick="clearField('sl')">clear</button></div></div>
   <div><label>Smart SL (optional)</label><div class="frow"><input id="smart-sl" type="number" step="0.01" placeholder="2398.50" oninput="ordReadout()"><button class="mini clear" onclick="clearField('smart-sl')">clear</button></div></div>
-  <div><label>Candle TF</label><select id="smart-tf" onchange="ordReadout()"><option>M1</option><option selected>M5</option><option>M15</option><option>M30</option><option>H1</option></select></div>
+  <div><label>Candle TF (for smart SL)</label><select id="smart-tf" onchange="ordReadout()"><option>M1</option><option selected>M5</option><option>M15</option><option>M30</option><option>H1</option></select></div>
   <div id="widen-banner" class="widen-banner mid"></div>
   <div class="cmd" id="trade-cmd"></div>
   <div class="readout" id="trade-readout"></div>
@@ -260,7 +265,7 @@ function refresh(){ $('palrt-cmd').textContent=priceCmd()??''; $('calrt-cmd').te
   <div><label>Entry</label><div class="frow"><input id="la-entry" type="number" step="0.01" placeholder="4336.00" oninput="laterReadout()"><button class="mini clear" onclick="clearField('la-entry')">clear</button></div></div>
   <div><label>Original SL</label><div class="frow"><input id="la-sl" type="number" step="0.01" placeholder="4330.00" oninput="laterReadout()"><button class="mini clear" onclick="clearField('la-sl')">clear</button></div></div>
   <div><label>Smart SL (optional)</label><div class="frow"><input id="la-smart" type="number" step="0.01" placeholder="4333.50" oninput="laterReadout()"><button class="mini clear" onclick="clearField('la-smart')">clear</button></div></div>
-  <div><label>Candle TF</label><select id="la-tf" onchange="laterReadout()"><option>M1</option><option selected>M5</option><option>M15</option><option>M30</option><option>H1</option></select></div>
+  <div><label>Candle TF (for smart SL)</label><select id="la-tf" onchange="laterReadout()"><option>M1</option><option selected>M5</option><option>M15</option><option>M30</option><option>H1</option></select></div>
   <div><label>Cancel if hits (optional)</label><div class="frow"><input id="la-cancel" type="number" step="0.01" placeholder="e.g. 4360.00" oninput="laterReadout()"><button class="mini clear" onclick="clearField('la-cancel')">clear</button></div></div>
   <div class="hint">Account, Risk % and RR follow the Trade card settings above.</div>
   <div class="cmd" id="later-cmd"></div>

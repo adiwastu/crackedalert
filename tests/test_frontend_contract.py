@@ -223,6 +223,18 @@ class FrontendContractTest(unittest.TestCase):
             self.assertNotIn(fn, self.ui)
         self.assertNotIn('class="clear" onclick', self.ui)
 
+    def test_candle_tf_locked_until_smart_sl_filled(self) -> None:
+        # v2.0.102: the TF select only matters with a smart SL -- the
+        # label says so and the select is disabled until the field has a
+        # value, in both the trade and /later cards.
+        self.assertEqual(self.ui.count("Candle TF (for smart SL)"), 2)
+        self.assertIn("$('smart-tf').disabled=($('smart-sl').value==='')",
+                      self.ui)
+        self.assertIn("$('la-tf').disabled=($('la-smart').value==='')",
+                      self.ui)
+        self.assertIn("select:disabled{opacity:.45;background:#eee}",
+                      self.ui)
+
     def test_widen_banner_always_present(self) -> None:
         # v2.0.95: a persistent banner shows the widen verdict. Pending
         # orders recompute live from the typed entry/SL; market orders
