@@ -29,6 +29,26 @@ class FrontendContractTest(unittest.TestCase):
         # shows the real version without manual UI edits.
         self.assertIn("__VERSION__", self.ui)
 
+    def test_trade_card_opens_on_pending(self) -> None:
+        # v2.0.103: the operator almost always places pending orders, so the
+        # trade builder starts on Pending with the entry row visible.
+        self.assertIn("orderType:'pending'", self.ui)
+        self.assertIn('data-order-type="pending" class="active"', self.ui)
+        self.assertIn('<div id="entry-fld">', self.ui)
+        self.assertNotIn('<div id="entry-fld" style="display:none">', self.ui)
+
+    def test_opencharts_prefill_bridge_present(self) -> None:
+        # Chart right-clicks send a partial patch over postMessage; the page
+        # fills only the fields in that patch so SL and entry survive each
+        # other. Only the embedding parent may drive it.
+        self.assertIn("opencharts:cracked-alert-prefill", self.ui)
+        self.assertIn("applyOpenChartsPrefill", self.ui)
+        self.assertIn("ev.source!==window.parent", self.ui)
+        self.assertIn("fill('sl',p.stopLoss)", self.ui)
+        self.assertIn("fill('inp-entry',p.entry)", self.ui)
+        self.assertIn("chooseOrderType(p.orderType==='market'?'market':'pending')",
+                      self.ui)
+
     def test_broadcast_toggles_present(self) -> None:
         # Alert-all broadcasts are exposed as checkboxes in the UI.
         self.assertIn("pa-all", self.ui)
