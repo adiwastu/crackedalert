@@ -166,6 +166,7 @@ async def _run_bot(settings: Settings) -> None:
         token=settings.alert_status_token, active=active_alert,
         port=settings.alert_status_port,
         api_token=settings.alert_api_token)
+    status_server.set_access_token_provider(lambda: tokens.access_token)
 
     # FCM push: registered phones get a high-priority data message the
     # moment an alert goes active (delivered through Doze, wakes the

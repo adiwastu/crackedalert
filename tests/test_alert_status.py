@@ -275,6 +275,58 @@ class OrdersEndpointTest(unittest.TestCase):
         self.assertEqual(body, {"error": "orders fetch failed"})
 
 
+class AccessTokenEndpointTest(unittest.TestCase):
+    """GET /ctrader-token brokers the current token to OpenCharts.
+
+    The public alert-status token must not be able to read the access token;
+    only the write API token can.
+    """
+
+    def setUp(self) -> None:
+        self.active = ActiveAlert()
+        self.port = 19001 + (self._testMethodName.__len__() % 40)
+        self.server = AlertStatusServer(
+            token="sekrit", active=self.active, port=self.port,
+            api_token="write-sekrit")
+        self.loop = asyncio.new_event_loop()
+        self.loop.run_until_complete(self.server.start())
+        self.addCleanup(self._close)
+
+    def _close(self) -> None:
+        self.loop.run_until_complete(self.server.stop())
+        self.loop.close()
+
+    def _get(self, token: str, header: str = "X-Alert-Api-Token") -> tuple:
+        auth = f"{header}: {token}\r\n" if header else ""
+        payload = (f"GET /ctrader-token HTTP/1.1\r\n"
+                   f"Host: h\r\n{auth}"
+                   "Connection: close\r\n\r\n").encode()
+        data = self.loop.run_until_complete(_raw(self.port, payload))
+        return _status(data), _body(data)
+
+    def test_requires_api_token(self) -> None:
+        self.server.set_access_token_provider(lambda: "ctrader-access")
+        status, body = self._get("")
+        self.assertEqual(status, 401)
+        self.assertEqual(body, {"error": "unauthorized"})
+
+    def test_public_status_token_rejected(self) -> None:
+        self.server.set_access_token_provider(lambda: "ctrader-access")
+        status, _ = self._get("sekrit", header="X-Alert-Token")
+        self.assertEqual(status, 401)
+
+    def test_returns_current_token(self) -> None:
+        self.server.set_access_token_provider(lambda: "ctrader-access")
+        status, body = self._get("write-sekrit")
+        self.assertEqual(status, 200)
+        self.assertEqual(body, {"accessToken": "ctrader-access"})
+
+    def test_unavailable_without_provider(self) -> None:
+        status, body = self._get("write-sekrit")
+        self.assertEqual(status, 503)
+        self.assertEqual(body, {"error": "cTrader token unavailable"})
+
+
 class AlertsEndpointTest(unittest.TestCase):
     """POST /alerts and /alerts/cancel backing the chart alert UI.
 

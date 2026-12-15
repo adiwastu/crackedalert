@@ -149,7 +149,8 @@ class AlertStatusServer:
                  register_fcm: Optional[Callable[[str], Awaitable[bool]]] = None,
                  alert_provider: Optional[Callable[[dict], Awaitable[dict]]] = None,
                  cancel_provider: Optional[Callable[[dict], Awaitable[dict]]] = None,
-                 api_token: str = ""
+                 api_token: str = "",
+                 access_token_provider: Optional[Callable[[], str]] = None
                  ) -> None:
         self._token = token
         # Separate write secret for /alerts and /alerts/cancel: the status
@@ -169,11 +170,19 @@ class AlertStatusServer:
         # wired by main.py to the live alert stores and feeds.
         self._alert_provider = alert_provider
         self._cancel_provider = cancel_provider
+        # Returns the current cTrader access token for the read-only
+        # OpenCharts feed. Guarded by the write API token, never the public
+        # alert-status token.
+        self._access_token_provider = access_token_provider
         self._server: Optional[asyncio.AbstractServer] = None
 
     def set_orders_provider(self, provider) -> None:
         """Attach (or swap) the async callable backing GET /orders."""
         self._orders_provider = provider
+
+    def set_access_token_provider(self, provider) -> None:
+        """Attach the callable backing GET /ctrader-token."""
+        self._access_token_provider = provider
 
     def set_alert_provider(self, provider) -> None:
         """Attach the async callable backing POST /alerts."""
@@ -244,7 +253,10 @@ class AlertStatusServer:
         parsed = urlsplit(target)
         path = parsed.path.rstrip("/")
         write = method == "POST" and path in ("/alerts", "/alerts/cancel")
-        if write:
+        # The access-token broker is read-only but must not be reachable
+        # with the public status token stamped into the UI.
+        needs_api_token = write or (method == "GET" and path == "/ctrader-token")
+        if needs_api_token:
             if not self._api_token:
                 await self._respond(
                     writer, 503, _json({"error": "alert API disabled"}))
@@ -274,6 +286,14 @@ class AlertStatusServer:
             await self._respond(writer, 200, body)
         elif method == "GET" and path == "/orders":
             await self._respond_orders(writer)
+        elif method == "GET" and path == "/ctrader-token":
+            token = self._access_token_provider() if self._access_token_provider else ""
+            if not token:
+                await self._respond(
+                    writer, 503,
+                    _json({"error": "cTrader token unavailable"}))
+                return
+            await self._respond(writer, 200, _json({"accessToken": token}))
         elif method == "POST" and path == "/ack":
             # The app acks the alert it is seeing: clear only when its
             # `since` matches the currently-active alert. A stale ack
