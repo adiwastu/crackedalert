@@ -409,6 +409,9 @@ refresh();
 function applyOpenChartsPrefill(data){
   var p=data&&data.prefill;
   if(!p)return;
+  if(p.reset){
+    ['sl','inp-entry','cancel-price','smart-sl'].forEach(function(id){$(id).value='';});
+  }
   chooseOrderType(p.orderType==='market'?'market':'pending');
   function fill(id,v){
     if(v===undefined||v===null||v==='')return;

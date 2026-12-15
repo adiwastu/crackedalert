@@ -48,6 +48,8 @@ class FrontendContractTest(unittest.TestCase):
         self.assertIn("fill('inp-entry',p.entry)", self.ui)
         self.assertIn("chooseOrderType(p.orderType==='market'?'market':'pending')",
                       self.ui)
+        self.assertIn("if(p.reset)", self.ui)
+        self.assertIn("['sl','inp-entry','cancel-price','smart-sl']", self.ui)
 
     def test_broadcast_toggles_present(self) -> None:
         # Alert-all broadcasts are exposed as checkboxes in the UI.
