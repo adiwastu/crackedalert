@@ -3,28 +3,28 @@
 <title>Cracked Alert</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:Arial,sans-serif;font-size:16px;line-height:1.35;background:#fff;color:#111;max-width:430px;margin:0 auto;padding:14px}
-h1{font-size:13px;color:#666;margin-bottom:12px}
+body{font-family:Arial,sans-serif;font-size:18px;line-height:1.35;background:#fff;color:#111;max-width:430px;margin:0 auto;padding:14px}
+h1{font-size:15px;color:#666;margin-bottom:12px}
 h1 b{color:#111}
 section{border:1px solid #ddd;border-radius:8px;padding:12px;margin-bottom:14px}
-label{display:block;font-weight:700;font-size:13px;margin:8px 0 2px}
-input[type=number],input[type=text],select{width:100%;padding:8px;font-size:16px;border:1px solid #888;border-radius:4px}
+label{display:block;font-weight:700;font-size:15px;margin:8px 0 2px}
+input[type=number],input[type=text],select{width:100%;padding:9px 8px;font-size:18px;border:1px solid #888;border-radius:4px}
 .row{display:flex;gap:8px}
 .row>*{flex:1}
 .inline{display:flex;align-items:center;gap:8px;margin-top:8px}
 .inline label{margin:0;font-weight:400}
-.cmd{font-family:monospace;font-size:14px;background:#f4f4f4;border:1px solid #ddd;border-radius:4px;padding:8px;margin:10px 0;word-break:break-all}
-button{display:block;width:100%;padding:11px;font-size:16px;font-weight:700;background:#111;color:#fff;border:none;border-radius:6px;cursor:pointer}
+.cmd{font-family:monospace;font-size:16px;background:#f4f4f4;border:1px solid #ddd;border-radius:4px;padding:8px;margin:10px 0;word-break:break-all}
+button{display:block;width:100%;padding:11px;font-size:18px;font-weight:700;background:#111;color:#fff;border:none;border-radius:6px;cursor:pointer}
 button:focus-visible{outline:3px solid #ffdd00;outline-offset:-2px}
-.readout{font-size:13px;color:#00703c;margin-top:6px}
+.readout{font-size:15px;color:#00703c;margin-top:6px}
 .seg{display:flex;margin-bottom:4px;border:1px solid #111}
-.seg button{flex:1;padding:8px;background:#fff;color:#111;border:none;border-right:1px solid #111;font-size:14px}
+.seg button{flex:1;padding:8px;background:#fff;color:#111;border:none;border-right:1px solid #111;font-size:16px}
 .seg button:last-child{border-right:none}
 .seg button.active{background:#111;color:#fff}
-.mini{display:inline-block;width:auto;padding:6px 10px;font-size:13px;font-weight:700;border-radius:4px;flex:none}
-.muted{color:#666;font-size:12px}
-.hint{font-size:13px;color:#666;margin-top:6px}
-.widen-banner{font-size:13px;font-weight:700;margin-top:8px;padding:8px;border:1px solid;border-radius:4px}
+.mini{display:inline-block;width:auto;padding:6px 10px;font-size:15px;font-weight:700;border-radius:4px;flex:none}
+.muted{color:#666;font-size:14px}
+.hint{font-size:15px;color:#666;margin-top:6px}
+.widen-banner{font-size:15px;font-weight:700;margin-top:8px;padding:8px;border:1px solid;border-radius:4px}
 .widen-banner.yes{background:#e6f4ea;border-color:#00703c;color:#00703c}
 .widen-banner.no{background:#fdecea;border-color:#c5221f;color:#c5221f}
 .widen-banner.mid{background:#f4f4f4;border-color:#ddd;color:#666;font-weight:400}
@@ -37,7 +37,7 @@ button.clear{background:#fff;color:#111;border:1px solid #999}
    card styles) otherwise re-paints clears teal-on-teal, hiding the label */
 #card-later button.clear{background:#fff;color:#0b7285;border-color:#0b7285}
 #card-alert button.clear{background:#fff;color:#1e4bd2;border-color:#1e4bd2}
-.acct{font-weight:700;font-size:13px;margin:12px 0 2px}
+.acct{font-weight:700;font-size:15px;margin:12px 0 2px}
 .orow{display:flex;gap:6px;align-items:center;margin-top:8px}
 .orow .cmd{flex:1;margin:0}
 /* Card 2 (alerts + conditions): blue accent buttons */

@@ -51,6 +51,14 @@ class FrontendContractTest(unittest.TestCase):
         self.assertIn("if(p.reset)", self.ui)
         self.assertIn("['sl','inp-entry','cancel-price','smart-sl']", self.ui)
 
+    def test_alert_panel_uses_larger_type(self) -> None:
+        # v2.0.105: the panel is the main working surface, so labels, inputs
+        # and buttons use a larger base size.
+        self.assertIn("body{font-family:Arial,sans-serif;font-size:18px", self.ui)
+        self.assertIn("label{display:block;font-weight:700;font-size:15px", self.ui)
+        self.assertIn("font-size:18px;border:1px solid #888", self.ui)
+        self.assertIn("button{display:block;width:100%;padding:11px;font-size:18px", self.ui)
+
     def test_broadcast_toggles_present(self) -> None:
         # Alert-all broadcasts are exposed as checkboxes in the UI.
         self.assertIn("pa-all", self.ui)
