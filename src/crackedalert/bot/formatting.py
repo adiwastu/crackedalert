@@ -85,6 +85,19 @@ def alert_fired(alert: Alert) -> str:
     return "price hit %s" % esc(_trim(alert.target))
 
 
+def chart_alert_message(kind: str, symbol: str, target: float,
+                        timeframe: str = "", direction: str = "") -> str:
+    """Default alert note for app-created alerts when no comment was given.
+
+    Keep the fired message useful without forcing the user to write a comment:
+    the symbol (and candle context) plus the level makes alerts distinguishable.
+    """
+    if kind == "candle":
+        side = "above" if direction == CANDLE_ABOVE else "below"
+        return "%s %s close %s %s" % (symbol, timeframe, side, _trim(target))
+    return "%s price alert at %s" % (symbol, _trim(target))
+
+
 # --------------------------------------------------------------------------
 # usage builder
 # --------------------------------------------------------------------------

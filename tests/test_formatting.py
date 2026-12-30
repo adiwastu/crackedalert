@@ -102,6 +102,24 @@ class AlertFiredTests(unittest.TestCase):
         self.assertNotIn("<blockquote>", text)
 
 
+class ChartAlertMessageTests(unittest.TestCase):
+    def test_price_alert_fallback_names_symbol_and_level(self):
+        self.assertEqual(
+            fmt.chart_alert_message("price", "XAUUSD", 2450.0),
+            "XAUUSD price alert at 2450",
+        )
+
+    def test_candle_alert_fallback_includes_timeframe_and_side(self):
+        self.assertEqual(
+            fmt.chart_alert_message("candle", "XAUUSD", 2450.5, "M15", CANDLE_ABOVE),
+            "XAUUSD M15 close above 2450.5",
+        )
+        self.assertEqual(
+            fmt.chart_alert_message("candle", "XAUUSD", 2450.5, "M15", CANDLE_BELOW),
+            "XAUUSD M15 close below 2450.5",
+        )
+
+
 class AlertSetTests(unittest.TestCase):
     def test_alert_set(self):
         a = Alert("AB12", 111, "XAUUSD", 2450.0, CROSSING_UP, "note")

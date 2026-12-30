@@ -643,7 +643,8 @@ async def _run_bot(settings: Settings) -> None:
             live = (quote[0] + quote[1]) / 2.0
             alert = store.create(owner_chat, symbol, target,
                                  infer_direction(live, target),
-                                 note or "OpenCharts price alert",
+                                 note or fmt.chart_alert_message(
+                                     "price", symbol, target),
                                  broadcast=True)
             await confirm_opencharts_alert(fmt.alert_set(alert, live))
             return {
@@ -668,7 +669,9 @@ async def _run_bot(settings: Settings) -> None:
                 raise LookupError("candles unavailable")
             alert = candle_store.create(
                 owner_chat, symbol, timeframe, target, direction,
-                note or "OpenCharts candle close alert", broadcast=True)
+                note or fmt.chart_alert_message(
+                    "candle", symbol, target, timeframe, direction),
+                broadcast=True)
             await confirm_opencharts_alert(
                 fmt.candle_alert_set(alert, last_close))
             return {
